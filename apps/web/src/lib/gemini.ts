@@ -1,7 +1,33 @@
 import { GoogleGenAI, Type, UrlRetrievalStatus } from "@google/genai";
 import type { CaptureMode, ChatMessage } from "./types";
 
-const MODEL_NAME = "gemini-2.5-flash";
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = [PRIMARY_MODEL, "gemini-3.5-flash", "gemini-3.8-flash"].filter(
+  (m, idx, arr) => arr.indexOf(m) === idx
+);
+
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  request: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">
+) {
+  let lastError: unknown;
+  for (const model of FALLBACK_MODELS) {
+    try {
+      return await ai.models.generateContent({
+        model,
+        ...request,
+      });
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTransient = msg.includes("503") || msg.includes("UNAVAILABLE") || msg.includes("429");
+      if (!isTransient) {
+        throw err;
+      }
+    }
+  }
+  throw lastError;
+}
 
 export class UrlRequiresCaptureError extends Error {
   constructor(message = "URL cannot be retrieved directly and requires screen capture.") {
@@ -195,8 +221,7 @@ export async function analyzeCapture(params: {
     }
     const parsedUrl = validatePublicUrl(url);
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const response = await generateWithFallback(ai, {
       contents: [
         `Analyze the web page or PDF at this URL: ${parsedUrl.toString()}`,
         "Return ONLY valid JSON matching this exact shape (no markdown fences):",
@@ -235,8 +260,7 @@ export async function analyzeCapture(params: {
       throw new InvalidInputError("Text content is required for text mode.");
     }
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const response = await generateWithFallback(ai, {
       contents: [
         "Analyze and expand the meaning of the following captured text snippet:",
         "---",
@@ -265,8 +289,7 @@ export async function analyzeCapture(params: {
         ? "cropped screen region / UI screenshot"
         : "full window or display screenshot";
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const response = await generateWithFallback(ai, {
       contents: [
         {
           inlineData: {
@@ -317,8 +340,7 @@ export async function generateFollowUpReply(params: {
 
   promptParts.push(`Follow-Up Question:\n${question.trim()}`);
 
-  const response = await ai.models.generateContent({
-    model: MODEL_NAME,
+  const response = await generateWithFallback(ai, {
     contents: promptParts.join("\n\n---\n\n"),
     config: {
       systemInstruction: `${personaInstruction} Answer the user's follow-up question directly and concisely in Markdown based on the captured context and thread.`,

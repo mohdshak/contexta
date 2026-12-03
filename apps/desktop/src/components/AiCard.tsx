@@ -248,7 +248,7 @@ export function AiCard({
         {analyzing && (
           <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-4 flex items-center gap-3 text-xs text-indigo-200">
             <Loader2 className="h-4 w-4 animate-spin text-indigo-400 shrink-0" />
-            <span>Expanding context with Gemini 2.5 Flash...</span>
+            <span>Expanding context with Gemini Flash...</span>
           </div>
         )}
 

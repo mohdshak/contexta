@@ -117,7 +117,7 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-5xl text-center space-y-7">
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-medium text-indigo-300">
             <Sparkles className="h-3.5 w-3.5" />
-            Powered by Gemini 2.5 Flash · Electron + Next.js + Stripe
+            Powered by Gemini Flash · Electron + Next.js + Stripe
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight text-white leading-[1.08]">
@@ -333,7 +333,7 @@ export default function HomePage() {
                 {[
                   "Unlimited daily captures across all 4 modes",
                   "Custom System Prompts in Customization Studio",
-                  "Full multimodal Gemini 2.5 Flash analysis",
+                  "Full multimodal Gemini Flash analysis",
                   "Instant real-time unlock in Electron via Firestore",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
