@@ -538,6 +538,10 @@ app.whenReady().then(() => {
       // Ignore invalid external URLs.
     }
   });
+
+  ipcMain.handle("contexta:quit-app", () => {
+    app.quit();
+  });
 });
 
 app.on("will-quit", () => {

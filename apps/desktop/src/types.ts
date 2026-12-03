@@ -90,6 +90,7 @@ export interface ContextaDesktopAPI {
   dismissClipboardImage: () => Promise<void>;
   copyText: (text: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
+  quitApp: () => Promise<void>;
   onCaptureResult: (cb: (payload: CapturePayload) => void) => () => void;
   onCaptureError: (cb: (payload: { code: string; message: string }) => void) => () => void;
   onSmartCaptureFallback: (cb: (payload: SmartCaptureFallbackEvent) => void) => () => void;

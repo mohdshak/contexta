@@ -241,20 +241,20 @@ function FloatingAssistant() {
 
   // Keep the frameless Electron window sized tightly to the visible UI.
   useEffect(() => {
-    let width = 460;
+    let width = 495;
     let height = 74;
 
     if (capture || showPermissions) {
-      width = 468;
+      width = 495;
       height = 585;
     } else if (showAccountPanel) {
-      width = 460;
+      width = 495;
       height = 240;
     } else if (showQuickInput) {
-      width = 460;
+      width = 495;
       height = 175;
     } else if (clipboardImg.available || errorBanner) {
-      width = 460;
+      width = 495;
       height = 116;
     }
 
@@ -521,6 +521,16 @@ function FloatingAssistant() {
               <span>Sign in</span>
             </>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void window.contexta.quitApp()}
+          className="no-drag rounded-full p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 transition"
+          title="Quit Contexta"
+          aria-label="Quit Contexta"
+        >
+          <X className="h-3.5 w-3.5" />
         </button>
       </div>
 

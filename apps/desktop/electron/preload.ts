@@ -94,6 +94,9 @@ contextBridge.exposeInMainWorld("contexta", {
   openExternal: (url: string): Promise<void> =>
     ipcRenderer.invoke("contexta:open-external", url),
 
+  quitApp: (): Promise<void> =>
+    ipcRenderer.invoke("contexta:quit-app"),
+
   onCaptureResult: (cb: (payload: CaptureResultEvent) => void) =>
     subscribe("contexta:capture-result", cb),
 

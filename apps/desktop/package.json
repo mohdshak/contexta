@@ -1,6 +1,8 @@
 {
   "name": "@contexta/desktop",
   "version": "0.1.0",
+  "description": "Always-on-top floating desktop AI assistant",
+  "author": "Mohamed Shakheen",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {
@@ -10,7 +12,47 @@
     "build:electron": "tsc -p tsconfig.electron.json",
     "build:renderer": "vite build",
     "build": "npm run build:electron && npm run build:renderer",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:win": "electron-builder --win nsis",
+    "package:mac": "npm run build && npm run dist:mac",
+    "package:win": "npm run build && npm run dist:win",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit"
+  },
+  "build": {
+    "appId": "com.contexta.desktop",
+    "productName": "Contexta",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "Contexta Auth",
+        "schemes": [
+          "contexta"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg"
+      ],
+      "identity": null,
+      "extendInfo": {
+        "NSScreenCaptureUsageDescription": "Contexta needs Screen Recording permission to capture selected screen regions and windows.",
+        "NSAppleEventsUsageDescription": "Contexta uses Accessibility to copy highlighted text on your global shortcut."
+      }
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    }
   },
   "dependencies": {
     "firebase": "^13.4.0",
@@ -26,6 +68,7 @@
     "@vitejs/plugin-react": "^4.5.0",
     "concurrently": "^9.1.2",
     "electron": "^35.2.0",
+    "electron-builder": "^26.18.0",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.3",
