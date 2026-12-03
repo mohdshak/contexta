@@ -1,0 +1,77 @@
+export type CaptureMode = "text" | "url" | "region" | "screen";
+
+export type PersonaId = "strategist" | "builder" | "eli5" | "custom";
+
+export interface PermissionStatus {
+  platform: string;
+  screen: "granted" | "denied" | "restricted" | "not-determined" | "unknown";
+  accessibility: boolean;
+}
+
+export interface CapturePayload {
+  mode: CaptureMode;
+  content?: string;
+  url?: string;
+  imageBase64?: string;
+  previewDataUrl?: string;
+  width?: number;
+  height?: number;
+  bytes?: number;
+}
+
+export interface SmartCaptureFallbackEvent {
+  reason: "ACCESSIBILITY_REQUIRED" | "COPY_FAILED";
+  fallbackClipboardText?: string;
+  message?: string;
+}
+
+export interface ClipboardImageEvent {
+  available: boolean;
+  width?: number;
+  height?: number;
+}
+
+export interface CropSnapshotPayload {
+  dataUrl: string;
+  displayWidth: number;
+  displayHeight: number;
+}
+
+export interface ContextaDesktopAPI {
+  getPermissions: () => Promise<PermissionStatus>;
+  openPermissionSettings: (target: "screen" | "accessibility") => Promise<void>;
+  resizeWindow: (width: number, height: number) => Promise<void>;
+  smartCapture: (fromPillClick?: boolean) => Promise<{
+    status: "captured" | "region_started" | "accessibility_required" | "error";
+    fallbackClipboardText?: string;
+    message?: string;
+  }>;
+  startRegionCapture: () => Promise<void>;
+  getCropSnapshot: () => Promise<CropSnapshotPayload | null>;
+  submitRegionCrop: (payload: {
+    imageBase64: string;
+    dataUrl: string;
+    width: number;
+    height: number;
+    bytes: number;
+  }) => Promise<void>;
+  cancelRegionCrop: () => Promise<void>;
+  captureFullScreen: () => Promise<CropSnapshotPayload>;
+  readClipboardText: () => Promise<string>;
+  readClipboardImage: () => Promise<{ dataUrl: string; width: number; height: number } | null>;
+  dismissClipboardImage: () => Promise<void>;
+  copyText: (text: string) => Promise<void>;
+  openExternal: (url: string) => Promise<void>;
+  onCaptureResult: (cb: (payload: CapturePayload) => void) => () => void;
+  onCaptureError: (cb: (payload: { code: string; message: string }) => void) => () => void;
+  onSmartCaptureFallback: (cb: (payload: SmartCaptureFallbackEvent) => void) => () => void;
+  onClipboardImage: (cb: (payload: ClipboardImageEvent) => void) => () => void;
+  onCropSnapshot: (cb: (payload: CropSnapshotPayload) => void) => () => void;
+  onAuthToken: (cb: (customToken: string) => void) => () => void;
+}
+
+declare global {
+  interface Window {
+    contexta: ContextaDesktopAPI;
+  }
+}

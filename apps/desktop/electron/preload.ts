@@ -1,0 +1,111 @@
+import { contextBridge, ipcRenderer } from "electron";
+
+export interface PermissionStatus {
+  platform: string;
+  screen: "granted" | "denied" | "restricted" | "not-determined" | "unknown";
+  accessibility: boolean;
+}
+
+export interface CaptureResultEvent {
+  mode: "text" | "url" | "region" | "screen";
+  content?: string;
+  url?: string;
+  imageBase64?: string;
+  previewDataUrl?: string;
+  width?: number;
+  height?: number;
+  bytes?: number;
+}
+
+export interface SmartCaptureFallbackEvent {
+  reason: "ACCESSIBILITY_REQUIRED" | "COPY_FAILED";
+  fallbackClipboardText?: string;
+  message?: string;
+}
+
+export interface ClipboardImageEvent {
+  available: boolean;
+  width?: number;
+  height?: number;
+}
+
+export interface CropSnapshotPayload {
+  dataUrl: string;
+  displayWidth: number;
+  displayHeight: number;
+}
+
+function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
+  const listener = (_event: Electron.IpcRendererEvent, payload: T) => cb(payload);
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
+
+contextBridge.exposeInMainWorld("contexta", {
+  getPermissions: (): Promise<PermissionStatus> =>
+    ipcRenderer.invoke("contexta:get-permissions"),
+
+  openPermissionSettings: (target: "screen" | "accessibility"): Promise<void> =>
+    ipcRenderer.invoke("contexta:open-permission-settings", target),
+
+  resizeWindow: (width: number, height: number): Promise<void> =>
+    ipcRenderer.invoke("contexta:resize-window", width, height),
+
+  smartCapture: (fromPillClick = true) =>
+    ipcRenderer.invoke("contexta:smart-capture", fromPillClick),
+
+  startRegionCapture: (): Promise<void> =>
+    ipcRenderer.invoke("contexta:start-region-capture"),
+
+  getCropSnapshot: (): Promise<CropSnapshotPayload | null> =>
+    ipcRenderer.invoke("contexta:get-crop-snapshot"),
+
+  submitRegionCrop: (payload: {
+    imageBase64: string;
+    dataUrl: string;
+    width: number;
+    height: number;
+    bytes: number;
+  }): Promise<void> => ipcRenderer.invoke("contexta:submit-region-crop", payload),
+
+  cancelRegionCrop: (): Promise<void> =>
+    ipcRenderer.invoke("contexta:cancel-region-crop"),
+
+  captureFullScreen: (): Promise<CropSnapshotPayload> =>
+    ipcRenderer.invoke("contexta:capture-full-screen"),
+
+  readClipboardText: (): Promise<string> =>
+    ipcRenderer.invoke("contexta:read-clipboard-text"),
+
+  readClipboardImage: (): Promise<{ dataUrl: string; width: number; height: number } | null> =>
+    ipcRenderer.invoke("contexta:read-clipboard-image"),
+
+  dismissClipboardImage: (): Promise<void> =>
+    ipcRenderer.invoke("contexta:dismiss-clipboard-image"),
+
+  copyText: (text: string): Promise<void> =>
+    ipcRenderer.invoke("contexta:copy-text", text),
+
+  openExternal: (url: string): Promise<void> =>
+    ipcRenderer.invoke("contexta:open-external", url),
+
+  onCaptureResult: (cb: (payload: CaptureResultEvent) => void) =>
+    subscribe("contexta:capture-result", cb),
+
+  onCaptureError: (cb: (payload: { code: string; message: string }) => void) =>
+    subscribe("contexta:capture-error", cb),
+
+  onSmartCaptureFallback: (cb: (payload: SmartCaptureFallbackEvent) => void) =>
+    subscribe("contexta:smart-capture-fallback", cb),
+
+  onClipboardImage: (cb: (payload: ClipboardImageEvent) => void) =>
+    subscribe("contexta:clipboard-image", cb),
+
+  onCropSnapshot: (cb: (payload: CropSnapshotPayload) => void) =>
+    subscribe("contexta:crop-snapshot", cb),
+
+  onAuthToken: (cb: (customToken: string) => void) =>
+    subscribe("contexta:auth-token", cb),
+});
