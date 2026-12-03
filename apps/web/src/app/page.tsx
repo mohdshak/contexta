@@ -13,6 +13,8 @@ import {
   Type as TypeIcon,
 } from "lucide-react";
 
+const MAC_DMG_URL =
+  "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.0-arm64.dmg";
 const RELEASES_URL = "https://github.com/mohdshak/contexta/releases/latest";
 
 const CAPTURE_MODES = [
@@ -135,9 +137,8 @@ export default function HomePage() {
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noreferrer"
+              href={MAC_DMG_URL}
+              download="Contexta-0.1.0-arm64.dmg"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-slate-200 transition shadow-lg"
             >
               <Download className="h-4 w-4" />
