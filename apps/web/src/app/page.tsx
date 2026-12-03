@@ -1,36 +1,381 @@
 import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  Crop,
+  Crown,
+  Download,
+  Globe,
+  Layers,
+  Maximize2,
+  MessageSquare,
+  Sparkles,
+  Type as TypeIcon,
+} from "lucide-react";
+
+const RELEASES_URL = "https://github.com/mohdshak/contexta/releases/latest";
+
+const CAPTURE_MODES = [
+  {
+    icon: TypeIcon,
+    title: "Selected Text",
+    shortcut: "Cmd/Ctrl+Shift+Space",
+    description:
+      "Highlight text in any app and trigger Contexta. It copies non-destructively, restores your clipboard, and expands the underlying meaning.",
+    accent: "text-sky-400 bg-sky-500/10 border-sky-500/20",
+  },
+  {
+    icon: Globe,
+    title: "URL / Web Link",
+    shortcut: "Auto-detected or Pasted",
+    description:
+      "Analyzes public web pages and PDFs directly with Gemini URL Context—and falls back to one-click region capture for login-walled pages.",
+    accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+  },
+  {
+    icon: Crop,
+    title: "Region Crop",
+    shortcut: "Interactive Crosshair",
+    description:
+      "Drag a box over charts, pricing tables, UI flows, or code snippets. Client-side JPEG compression keeps payloads fast and crisp.",
+    accent: "text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
+  },
+  {
+    icon: Maximize2,
+    title: "Full Screen",
+    shortcut: "One-Click Display Capture",
+    description:
+      "Capture your entire active display or window in one click to synthesize context across multiple panels at once.",
+    accent: "text-purple-400 bg-purple-500/10 border-purple-500/20",
+  },
+];
+
+const PERSONAS = [
+  {
+    name: "Strategist",
+    detail: "Distills trade-offs, market implications, hidden assumptions, and concrete next moves.",
+  },
+  {
+    name: "Builder / Dev",
+    detail: "Breaks down architecture, APIs, implementation mechanics, and technical edge cases.",
+  },
+  {
+    name: "ELI5",
+    detail: "Translates dense jargon into crystal-clear plain English with everyday analogies.",
+  },
+  {
+    name: "Custom Prompt",
+    detail: "Author your own persistent system instructions in the Customization Studio (Pro).",
+  },
+];
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-6 py-20 bg-gradient-to-b from-[#07090f] via-[#0b1020] to-[#07090f]">
-      <div className="max-w-3xl text-center space-y-6">
-        <span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-300">
-          Contexta — Desktop AI Assistant
-        </span>
-        <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight text-white">
-          Click anywhere on your screen.{" "}
-          <span className="text-indigo-400">Understand everything.</span>
-        </h1>
-        <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto">
-          Capture selected text, URLs, cropped UI regions, or full screens from any app.
-          Get instant structured explanations, suggested questions, and follow-up Q&amp;A.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-          <Link
-            href="/dashboard"
-            className="rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-400 transition"
-          >
-            Open Dashboard
+    <div className="min-h-screen bg-[#07090f] text-slate-100 selection:bg-indigo-500/30">
+      {/* Navbar */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07090f]/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2.5 text-lg font-semibold text-white">
+            <span className="h-3 w-3 rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400 shadow-[0_0_12px_rgba(99,102,241,0.85)]" />
+            Contexta
           </Link>
-          <Link
-            href="/auth/desktop"
-            className="rounded-xl border border-slate-700 bg-slate-900/70 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 transition"
-          >
-            Connect Desktop App
-          </Link>
+
+          <nav className="hidden md:flex items-center gap-7 text-sm text-slate-300">
+            <a href="#modes" className="hover:text-white transition">
+              Capture Modes
+            </a>
+            <a href="#personas" className="hover:text-white transition">
+              Personas
+            </a>
+            <a href="#pricing" className="hover:text-white transition">
+              Pricing
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/auth/desktop"
+              className="hidden sm:inline-flex rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
+            >
+              Connect Desktop
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400 transition"
+            >
+              Dashboard
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
-      </div>
-    </main>
+      </header>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden px-6 pt-20 pb-24">
+        <div className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-96 max-w-3xl rounded-full bg-indigo-600/20 blur-[120px]" />
+
+        <div className="relative mx-auto max-w-5xl text-center space-y-7">
+          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-medium text-indigo-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            Powered by Gemini 2.5 Flash · Electron + Next.js + Stripe
+          </div>
+
+          <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight text-white leading-[1.08]">
+            Click anywhere on your screen.{" "}
+            <span className="bg-gradient-to-r from-indigo-400 via-sky-300 to-cyan-300 bg-clip-text text-transparent">
+              Understand everything.
+            </span>
+          </h1>
+
+          <p className="mx-auto max-w-2xl text-base sm:text-lg text-slate-300 leading-relaxed">
+            Contexta is an always-on-top floating desktop AI assistant that captures text, URLs,
+            cropped UI regions, or full screens from any app—expanding meaning with suggested
+            questions and interactive Q&amp;A.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <a
+              href={RELEASES_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-slate-200 transition shadow-lg"
+            >
+              <Download className="h-4 w-4" />
+              Download for macOS (.dmg)
+            </a>
+            <a
+              href={RELEASES_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-3 text-sm font-medium text-slate-100 hover:bg-slate-800 transition"
+            >
+              <Download className="h-4 w-4" />
+              Download for Windows (.exe)
+            </a>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
+            >
+              Open Web Dashboard
+            </Link>
+          </div>
+
+          {/* Floating Pill Preview */}
+          <div className="mx-auto mt-14 max-w-2xl rounded-3xl border border-white/10 bg-slate-900/60 backdrop-blur-2xl p-6 text-left shadow-2xl space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-slate-950 px-3.5 py-1.5 text-xs text-slate-200">
+                <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400" />
+                <span className="font-medium text-white">Understand</span>
+                <span className="text-slate-600">|</span>
+                <span className="text-slate-400">Cmd+Shift+Space</span>
+              </div>
+              <span className="rounded-full border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
+                Strategist Persona
+              </span>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 space-y-2">
+              <div className="text-xs font-medium text-indigo-300 flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5" />
+                Expanded Context
+              </div>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                Captured pricing table shows usage-based overage fees kicking in after 10k seats.
+                Switching to annual billing lowers effective CAC payback by ~18%.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {[
+                "Compare annual vs. monthly total cost",
+                "Spot hidden overage clauses",
+                "Draft negotiation talking points",
+              ].map((q) => (
+                <span
+                  key={q}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200"
+                >
+                  <MessageSquare className="h-3 w-3 text-indigo-400" />
+                  {q}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4 Capture Modes */}
+      <section id="modes" className="mx-auto max-w-6xl px-6 py-20 border-t border-white/10">
+        <div className="max-w-2xl space-y-2 mb-12">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-white">
+            Four capture modes. One floating hotkey.
+          </h2>
+          <p className="text-slate-400">
+            Contexta automatically routes selected text, links, cropped regions, or full screens
+            into structured Gemini analysis.
+          </p>
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          {CAPTURE_MODES.map((mode) => {
+            const Icon = mode.icon;
+            return (
+              <div
+                key={mode.title}
+                className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <div
+                    className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${mode.accent}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <span className="rounded-full border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-400">
+                    {mode.shortcut}
+                  </span>
+                </div>
+                <h3 className="text-lg font-semibold text-white">{mode.title}</h3>
+                <p className="text-sm text-slate-400 leading-relaxed">{mode.description}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Personas */}
+      <section id="personas" className="mx-auto max-w-6xl px-6 py-20 border-t border-white/10">
+        <div className="max-w-2xl space-y-2 mb-12">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-white">
+            Switch lenses without re-capturing.
+          </h2>
+          <p className="text-slate-400">
+            Re-run any active capture under a different persona directly from the floating widget.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {PERSONAS.map((persona) => (
+            <div
+              key={persona.name}
+              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-2"
+            >
+              <h3 className="text-base font-semibold text-white">{persona.name}</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">{persona.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section id="pricing" className="mx-auto max-w-5xl px-6 py-20 border-t border-white/10">
+        <div className="text-center max-w-xl mx-auto space-y-2 mb-12">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-white">
+            Start free. Unlock unlimited with Pro.
+          </h2>
+          <p className="text-slate-400 text-sm">
+            Stripe Checkout unlocks Contexta Pro in real time inside your desktop widget without
+            restarting.
+          </p>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* Free */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-7 flex flex-col justify-between space-y-6">
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold text-white">Free</h3>
+                <p className="text-xs text-slate-400">Great for daily lookups and quick captures.</p>
+              </div>
+              <div className="text-3xl font-semibold text-white">
+                $0 <span className="text-sm font-normal text-slate-400">/ forever</span>
+              </div>
+              <ul className="space-y-2.5 text-sm text-slate-300">
+                {[
+                  "5 captures per day (resets daily UTC)",
+                  "All 4 input modes (Text, URL, Region, Screen)",
+                  "Built-in Strategist, Builder/Dev & ELI5 personas",
+                  "Synced web dashboard & follow-up Q&A",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-indigo-400 shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <Link
+              href="/dashboard"
+              className="block text-center rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
+            >
+              Get Started Free
+            </Link>
+          </div>
+
+          {/* Pro */}
+          <div className="rounded-2xl border border-indigo-500/50 bg-gradient-to-b from-indigo-950/50 to-slate-900/80 p-7 flex flex-col justify-between space-y-6 shadow-2xl">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                    Contexta Pro
+                    <Crown className="h-4 w-4 text-amber-400" />
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    For builders, researchers, and operators working at full speed.
+                  </p>
+                </div>
+              </div>
+              <div className="text-3xl font-semibold text-white">
+                Pro <span className="text-sm font-normal text-slate-400">via Stripe Checkout</span>
+              </div>
+              <ul className="space-y-2.5 text-sm text-slate-200">
+                {[
+                  "Unlimited daily captures across all 4 modes",
+                  "Custom System Prompts in Customization Studio",
+                  "Full multimodal Gemini 2.5 Flash analysis",
+                  "Instant real-time unlock in Electron via Firestore",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <Link
+              href="/dashboard"
+              className="block text-center rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 transition"
+            >
+              Upgrade in Dashboard
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-white/10 px-6 py-10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+          <span>Contexta — Click anywhere on your screen. Understand everything.</span>
+          <div className="flex items-center gap-5">
+            <a
+              href="https://github.com/mohdshak/contexta"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-slate-300 transition"
+            >
+              GitHub
+            </a>
+            <Link href="/dashboard" className="hover:text-slate-300 transition">
+              Dashboard
+            </Link>
+            <Link href="/auth/desktop" className="hover:text-slate-300 transition">
+              Desktop Auth
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }
-
