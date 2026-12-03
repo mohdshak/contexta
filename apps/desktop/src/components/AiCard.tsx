@@ -1,13 +1,50 @@
-import { useState } from "react";
-import { Bookmark, Check, Copy, Send, Sparkles, X } from "lucide-react";
-import type { CapturePayload, PersonaId } from "../types";
+import { useEffect, useRef, useState } from "react";
+import {
+  Bookmark,
+  Camera,
+  Check,
+  Copy,
+  Crown,
+  Loader2,
+  LogIn,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { MarkdownView } from "./MarkdownView";
+import type {
+  AnalyzeResult,
+  CapturePayload,
+  ChatMessageItem,
+  PersonaId,
+  UserPlan,
+} from "../types";
+
+export type AnalyzeUiError = {
+  kind: "auth" | "quota" | "url_capture" | "payload" | "generic";
+  message: string;
+};
 
 interface AiCardProps {
   capture: CapturePayload;
+  analysis: AnalyzeResult | null;
+  analyzing: boolean;
+  analyzeError: AnalyzeUiError | null;
+  messages: ChatMessageItem[];
+  sendingChat: boolean;
+  chatError: string | null;
   persona: PersonaId;
+  userPlan: UserPlan;
+  autoSuggest: boolean;
   pinned: boolean;
   onChangePersona: (next: PersonaId) => void;
   onTogglePin: () => void;
+  onSendQuestion: (q: string) => void;
+  onSignIn: () => void;
+  onUpgrade: () => void;
+  onCaptureRegionFallback: () => void;
+  onRetryAnalyze: () => void;
   onClose: () => void;
 }
 
@@ -18,61 +55,57 @@ const PERSONAS: { id: PersonaId; label: string }[] = [
   { id: "custom", label: "Custom" },
 ];
 
-const MODE_META: Record<
-  CapturePayload["mode"],
-  { label: string; badgeClass: string; questions: [string, string, string] }
-> = {
+const MODE_META: Record<CapturePayload["mode"], { label: string; badgeClass: string }> = {
   text: {
     label: "Selected Text",
     badgeClass: "bg-sky-500/15 text-sky-300 border-sky-400/30",
-    questions: [
-      "Summarize the core argument in 3 bullets",
-      "What assumptions or risks are implied here?",
-      "Turn this into concrete action items",
-    ],
   },
   url: {
     label: "URL Context",
     badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
-    questions: [
-      "What is this page's main value proposition?",
-      "Extract key specs, pricing, or constraints",
-      "How does this compare to common alternatives?",
-    ],
   },
   region: {
     label: "Region Crop",
     badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-400/30",
-    questions: [
-      "Break down what is shown in this region",
-      "Spot any edge cases, hidden fees, or issues",
-      "What should I do next based on this UI?",
-    ],
   },
   screen: {
     label: "Full Screen",
     badgeClass: "bg-purple-500/15 text-purple-300 border-purple-400/30",
-    questions: [
-      "What is the highest-priority item on screen?",
-      "Explain the context across these panels",
-      "Suggest the next step in this workflow",
-    ],
   },
 };
 
 export function AiCard({
   capture,
+  analysis,
+  analyzing,
+  analyzeError,
+  messages,
+  sendingChat,
+  chatError,
   persona,
+  userPlan,
+  autoSuggest,
   pinned,
   onChangePersona,
   onTogglePin,
+  onSendQuestion,
+  onSignIn,
+  onUpgrade,
+  onCaptureRegionFallback,
+  onRetryAnalyze,
   onClose,
 }: AiCardProps) {
   const [copied, setCopied] = useState(false);
   const [questionInput, setQuestionInput] = useState("");
-  const [localMessages, setLocalMessages] = useState<string[]>([]);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const meta = MODE_META[capture.mode];
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages.length, sendingChat]);
 
   const previewSummary =
     capture.mode === "text"
@@ -85,27 +118,35 @@ export function AiCard({
           )} KB)`;
 
   async function handleCopy() {
+    const latestAssistant = [...messages]
+      .reverse()
+      .find((m) => m.role === "assistant")?.content;
     const textToCopy =
-      capture.content ?? capture.url ?? `[Contexta ${meta.label}: ${previewSummary}]`;
+      latestAssistant ??
+      analysis?.expandedContext ??
+      capture.content ??
+      capture.url ??
+      "";
+    if (!textToCopy) return;
     await window.contexta.copyText(textToCopy);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
 
-  function handleAsk(question: string) {
-    const trimmed = question.trim();
-    if (!trimmed) return;
-    setLocalMessages((prev) => [...prev, trimmed]);
+  function submitQuestion(raw: string) {
+    const trimmed = raw.trim();
+    if (!trimmed || !analysis?.captureId || sendingChat) return;
     setQuestionInput("");
+    onSendQuestion(trimmed);
   }
 
   return (
-    <div className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/88 backdrop-blur-2xl text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[490px]">
+    <div className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-2xl text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[500px]">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.badgeClass}`}
+            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium shrink-0 ${meta.badgeClass}`}
           >
             {meta.label}
           </span>
@@ -116,7 +157,8 @@ export function AiCard({
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            disabled={!analysis && !capture.content && !capture.url}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40 transition"
             title="Copy answer"
           >
             {copied ? (
@@ -128,7 +170,8 @@ export function AiCard({
           <button
             type="button"
             onClick={onTogglePin}
-            className={`rounded-lg p-1.5 transition ${
+            disabled={!analysis?.captureId}
+            className={`rounded-lg p-1.5 transition disabled:opacity-40 ${
               pinned
                 ? "text-amber-400 bg-amber-400/10"
                 : "text-slate-400 hover:bg-white/10 hover:text-white"
@@ -149,90 +192,184 @@ export function AiCard({
       </div>
 
       {/* Persona Switcher */}
-      <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2 bg-white/[0.02]">
-        <span className="text-[10px] uppercase tracking-wider text-slate-500 mr-1">Persona</span>
-        {PERSONAS.map((item) => {
-          const active = item.id === persona;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onChangePersona(item.id)}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
-                active
-                  ? "bg-indigo-500 text-white shadow-sm"
-                  : "bg-white/5 text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2 bg-white/[0.02]">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[10px] uppercase tracking-wider text-slate-500 mr-0.5">
+            Persona
+          </span>
+          {PERSONAS.map((item) => {
+            const active = item.id === persona;
+            const locked = item.id === "custom" && userPlan !== "pro";
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={analyzing}
+                onClick={() => {
+                  if (locked) {
+                    onUpgrade();
+                    return;
+                  }
+                  onChangePersona(item.id);
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition disabled:opacity-50 ${
+                  active
+                    ? "bg-indigo-500 text-white shadow-sm"
+                    : "bg-white/5 text-slate-300 hover:bg-white/10"
+                }`}
+                title={locked ? "Custom personas require Contexta Pro" : `Switch to ${item.label}`}
+              >
+                <span>{item.label}</span>
+                {locked && <Crown className="h-2.5 w-2.5 text-amber-400" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {analysis?.remainingQuota !== undefined && analysis.remainingQuota !== null && (
+          <span className="text-[10px] text-slate-400 shrink-0">
+            {analysis.remainingQuota}/5 left
+          </span>
+        )}
       </div>
 
       {/* Body */}
-      <div className="contexta-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3">
+      <div ref={scrollRef} className="contexta-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {capture.previewDataUrl && (
           <div className="rounded-xl border border-white/10 bg-black/40 overflow-hidden">
             <img
               src={capture.previewDataUrl}
               alt="Captured preview"
-              className="w-full max-h-40 object-contain"
+              className="w-full max-h-36 object-contain"
             />
           </div>
         )}
 
-        {(capture.content || capture.url) && (
-          <div className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs text-slate-200 max-h-28 overflow-y-auto contexta-scroll whitespace-pre-wrap break-words">
-            {capture.content ?? capture.url}
+        {analyzing && (
+          <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-4 flex items-center gap-3 text-xs text-indigo-200">
+            <Loader2 className="h-4 w-4 animate-spin text-indigo-400 shrink-0" />
+            <span>Expanding context with Gemini 2.5 Flash...</span>
           </div>
         )}
 
-        <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-3 space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Capture Ready — {PERSONAS.find((p) => p.id === persona)?.label} Persona</span>
-          </div>
-          <p className="text-xs leading-relaxed text-slate-300">
-            Local capture and compression succeeded. Phase 3 will connect this card to{" "}
-            <code className="text-indigo-200">/api/analyze</code> &amp;{" "}
-            <code className="text-indigo-200">/api/chat</code> with live Firebase auth.
-          </p>
-        </div>
+        {!analyzing && analyzeError && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2.5">
+            <p className="text-xs text-amber-100 leading-relaxed">{analyzeError.message}</p>
 
-        {/* Suggested Questions */}
-        <div className="space-y-1.5">
-          <div className="text-[10px] uppercase tracking-wider text-slate-500">
-            Suggested Questions
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {meta.questions.map((q) => (
+            {analyzeError.kind === "auth" && (
               <button
-                key={q}
                 type="button"
-                onClick={() => handleAsk(q)}
-                className="text-left rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-slate-200 hover:border-indigo-400/50 hover:bg-indigo-500/10 transition"
+                onClick={onSignIn}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 transition"
               >
-                {q}
+                <LogIn className="h-3.5 w-3.5" />
+                Sign In via Browser
               </button>
-            ))}
-          </div>
-        </div>
+            )}
 
-        {localMessages.length > 0 && (
-          <div className="space-y-2 pt-1">
-            {localMessages.map((msg, idx) => (
-              <div key={idx} className="space-y-1.5">
-                <div className="ml-auto max-w-[85%] rounded-xl bg-indigo-500/25 border border-indigo-400/30 px-3 py-1.5 text-xs text-white">
-                  {msg}
+            {analyzeError.kind === "quota" && (
+              <button
+                type="button"
+                onClick={onUpgrade}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 transition"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                Upgrade to Contexta Pro
+              </button>
+            )}
+
+            {(analyzeError.kind === "url_capture" || analyzeError.kind === "payload") && (
+              <button
+                type="button"
+                onClick={onCaptureRegionFallback}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 transition"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                {analyzeError.kind === "payload"
+                  ? "Crop Smaller Region"
+                  : "Capture Region Screenshot Instead"}
+              </button>
+            )}
+
+            {analyzeError.kind === "generic" && (
+              <button
+                type="button"
+                onClick={onRetryAnalyze}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/15 transition"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Retry
+              </button>
+            )}
+          </div>
+        )}
+
+        {!analyzing && analysis && (
+          <>
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-300 mb-2">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Expanded Context</span>
+              </div>
+              <MarkdownView content={analysis.expandedContext} />
+            </div>
+
+            {autoSuggest && analysis.suggestedQuestions.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                  Suggested Questions
                 </div>
-                <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-slate-300">
-                  Queued for live follow-up thread once Phase 3 connects{" "}
-                  <code className="text-indigo-300">/api/chat</code>.
+                <div className="flex flex-wrap gap-1.5">
+                  {analysis.suggestedQuestions.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      disabled={sendingChat}
+                      onClick={() => submitQuestion(q)}
+                      className="text-left rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-slate-200 hover:border-indigo-400/50 hover:bg-indigo-500/10 disabled:opacity-50 transition"
+                    >
+                      {q}
+                    </button>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
+            )}
+
+            {messages.length > 0 && (
+              <div className="space-y-2.5 pt-1">
+                {messages.map((msg, idx) =>
+                  msg.role === "user" ? (
+                    <div
+                      key={idx}
+                      className="ml-auto max-w-[85%] rounded-xl bg-indigo-500/25 border border-indigo-400/30 px-3 py-2 text-xs text-white"
+                    >
+                      {msg.content}
+                    </div>
+                  ) : (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5"
+                    >
+                      <MarkdownView content={msg.content} />
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+
+            {sendingChat && (
+              <div className="flex items-center gap-2 text-xs text-slate-400 px-1">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+                <span>Thinking...</span>
+              </div>
+            )}
+
+            {chatError && (
+              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-[11px] text-rose-300">
+                {chatError}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -240,20 +377,25 @@ export function AiCard({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          handleAsk(questionInput);
+          submitQuestion(questionInput);
         }}
         className="flex items-center gap-2 border-t border-white/10 px-3 py-2.5 bg-black/25"
       >
         <input
           type="text"
           value={questionInput}
+          disabled={!analysis?.captureId || analyzing || sendingChat}
           onChange={(e) => setQuestionInput(e.target.value)}
-          placeholder="Ask a follow-up question..."
-          className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+          placeholder={
+            analysis?.captureId
+              ? "Ask a follow-up question..."
+              : "Capture content first to start Q&A..."
+          }
+          className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 disabled:opacity-50"
         />
         <button
           type="submit"
-          disabled={!questionInput.trim()}
+          disabled={!questionInput.trim() || !analysis?.captureId || analyzing || sendingChat}
           className="rounded-xl bg-indigo-500 p-2 text-white hover:bg-indigo-400 disabled:opacity-40 transition"
           aria-label="Send follow-up question"
         >

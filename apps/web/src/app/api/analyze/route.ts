@@ -14,9 +14,14 @@ import {
   analyzeCapture,
 } from "@/lib/gemini";
 import { resolvePersonaPrompt } from "@/lib/personas";
+import { corsPreflightResponse } from "@/lib/cors";
 import type { AnalyzeRequestBody, CaptureMode, PersonaId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+export function OPTIONS() {
+  return corsPreflightResponse();
+}
 
 const VALID_MODES = new Set<CaptureMode>(["text", "url", "region", "screen"]);
 

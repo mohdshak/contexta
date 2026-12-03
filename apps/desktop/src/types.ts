@@ -2,6 +2,8 @@ export type CaptureMode = "text" | "url" | "region" | "screen";
 
 export type PersonaId = "strategist" | "builder" | "eli5" | "custom";
 
+export type UserPlan = "free" | "pro";
+
 export interface PermissionStatus {
   platform: string;
   screen: "granted" | "denied" | "restricted" | "not-determined" | "unknown";
@@ -17,6 +19,31 @@ export interface CapturePayload {
   width?: number;
   height?: number;
   bytes?: number;
+}
+
+export interface AnalyzeResult {
+  captureId: string;
+  expandedContext: string;
+  suggestedQuestions: string[];
+  remainingQuota: number | null;
+}
+
+export interface ChatMessageItem {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface UserProfileState {
+  email: string;
+  plan: UserPlan;
+  freeCapturesUsedToday: number;
+  lastResetDate: string;
+}
+
+export interface UserSettingsState {
+  activePersona: PersonaId;
+  customSystemPrompt: string;
+  autoSuggest: boolean;
 }
 
 export interface SmartCaptureFallbackEvent {
@@ -39,6 +66,7 @@ export interface CropSnapshotPayload {
 
 export interface ContextaDesktopAPI {
   getPermissions: () => Promise<PermissionStatus>;
+  consumePendingAuthToken: () => Promise<string | null>;
   openPermissionSettings: (target: "screen" | "accessibility") => Promise<void>;
   resizeWindow: (width: number, height: number) => Promise<void>;
   smartCapture: (fromPillClick?: boolean) => Promise<{

@@ -42,6 +42,7 @@ type RegionSubmitPayload = {
 let mainWindow: BrowserWindow | null = null;
 let cropWindow: BrowserWindow | null = null;
 let pendingCropSnapshot: CropSnapshotPayload | null = null;
+let pendingAuthToken: string | null = null;
 let lastClipboardImageSig = "";
 let dismissedClipboardSig = "";
 let clipboardPollTimer: NodeJS.Timeout | null = null;
@@ -368,7 +369,10 @@ function handleProtocolUrl(rawUrl: string) {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== `${PROTOCOL_SCHEME}:`) return;
     const customToken = parsed.searchParams.get("customToken");
-    if (customToken && mainWindow && !mainWindow.isDestroyed()) {
+    if (!customToken) return;
+
+    pendingAuthToken = customToken;
+    if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("contexta:auth-token", customToken);
       mainWindow.show();
       mainWindow.focus();
@@ -416,6 +420,12 @@ app.whenReady().then(() => {
   clipboardPollTimer = setInterval(checkClipboardImage, 1500);
 
   ipcMain.handle("contexta:get-permissions", () => getPermissionStatus());
+
+  ipcMain.handle("contexta:consume-pending-auth-token", () => {
+    const token = pendingAuthToken;
+    pendingAuthToken = null;
+    return token;
+  });
 
   ipcMain.handle("contexta:open-permission-settings", (_event, target: "screen" | "accessibility") => {
     if (process.platform === "darwin") {
@@ -549,3 +559,4 @@ app.on("activate", () => {
     mainWindow = createMainWindow();
   }
 });
+

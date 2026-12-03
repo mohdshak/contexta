@@ -2,8 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import Stripe from "stripe";
 import { AuthError, ensureUserRecord, verifyBearerToken } from "@/lib/auth";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { corsPreflightResponse } from "@/lib/cors";
 
 export const dynamic = "force-dynamic";
+
+export function OPTIONS() {
+  return corsPreflightResponse();
+}
 
 export async function POST(req: NextRequest) {
   try {

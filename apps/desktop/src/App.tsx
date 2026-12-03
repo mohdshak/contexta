@@ -1,37 +1,108 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { User } from "firebase/auth";
 import {
   Crop,
+  Crown,
+  ExternalLink,
   GripVertical,
   Image as ImageIcon,
   Link2,
+  LogIn,
+  LogOut,
   Maximize2,
   ShieldAlert,
   Sparkles,
+  User as UserIcon,
   X,
 } from "lucide-react";
-import { AiCard } from "./components/AiCard";
+import { AiCard, type AnalyzeUiError } from "./components/AiCard";
 import { CropOverlay } from "./components/CropOverlay";
 import { PermissionCard } from "./components/PermissionCard";
+import {
+  API_BASE_URL,
+  AuthRequiredError,
+  PayloadTooLargeError,
+  QuotaExceededError,
+  UrlRequiresCaptureError,
+  analyzeCaptureRequest,
+  createCheckoutUrl,
+  sendFollowUpRequest,
+} from "./lib/api";
+import {
+  isFirebaseConfigured,
+  setCapturePinned,
+  signInDesktopWithCustomToken,
+  signOutDesktop,
+  subscribeDesktopAuth,
+  subscribeUserProfile,
+  subscribeUserSettings,
+} from "./lib/firebase";
 import { compressImageDataUrl } from "./lib/image";
 import type {
+  AnalyzeResult,
   CapturePayload,
+  ChatMessageItem,
   ClipboardImageEvent,
   PermissionStatus,
   PersonaId,
+  UserProfileState,
+  UserSettingsState,
 } from "./types";
+
+function mapAnalyzeError(err: unknown): AnalyzeUiError {
+  if (err instanceof AuthRequiredError) {
+    return { kind: "auth", message: err.message };
+  }
+  if (err instanceof QuotaExceededError) {
+    return { kind: "quota", message: err.message };
+  }
+  if (err instanceof UrlRequiresCaptureError) {
+    return { kind: "url_capture", message: err.message };
+  }
+  if (err instanceof PayloadTooLargeError) {
+    return { kind: "payload", message: err.message };
+  }
+  if (err instanceof Error && err.message === "FIREBASE_NOT_CONFIGURED") {
+    return {
+      kind: "generic",
+      message:
+        "Desktop Firebase env variables are not set. Populate apps/desktop/.env to connect auth & AI.",
+    };
+  }
+  return {
+    kind: "generic",
+    message: err instanceof Error ? err.message : "Failed to analyze capture.",
+  };
+}
 
 function FloatingAssistant() {
   const [permissions, setPermissions] = useState<PermissionStatus | null>(null);
   const [showPermissions, setShowPermissions] = useState(false);
+  const [showAccountPanel, setShowAccountPanel] = useState(false);
   const [showQuickInput, setShowQuickInput] = useState(false);
   const [quickInputText, setQuickInputText] = useState("");
   const [quickInputHint, setQuickInputHint] = useState<string | null>(null);
   const [clipboardImg, setClipboardImg] = useState<ClipboardImageEvent>({ available: false });
+
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfileState | null>(null);
+  const [settings, setSettings] = useState<UserSettingsState | null>(null);
+
   const [capture, setCapture] = useState<CapturePayload | null>(null);
+  const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<AnalyzeUiError | null>(null);
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [sendingChat, setSendingChat] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+
   const [persona, setPersona] = useState<PersonaId>("strategist");
   const [pinned, setPinned] = useState(false);
   const [busyMode, setBusyMode] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const personaRef = useRef<PersonaId>(persona);
+  personaRef.current = persona;
 
   const refreshPermissions = useCallback(async () => {
     const status = await window.contexta.getPermissions();
@@ -41,15 +112,101 @@ function FloatingAssistant() {
     }
   }, []);
 
+  const runAnalysis = useCallback(
+    async (payload: CapturePayload, activePersona: PersonaId) => {
+      setAnalyzing(true);
+      setAnalyzeError(null);
+      setChatError(null);
+      try {
+        const result = await analyzeCaptureRequest(payload, activePersona);
+        setAnalysis(result);
+      } catch (err) {
+        setAnalysis(null);
+        setAnalyzeError(mapAnalyzeError(err));
+      } finally {
+        setAnalyzing(false);
+      }
+    },
+    []
+  );
+
+  const startCaptureAnalysis = useCallback(
+    (payload: CapturePayload) => {
+      setErrorBanner(null);
+      setShowQuickInput(false);
+      setShowPermissions(false);
+      setShowAccountPanel(false);
+      setPinned(false);
+      setMessages([]);
+      setAnalysis(null);
+      setCapture(payload);
+      void runAnalysis(payload, personaRef.current);
+    },
+    [runAnalysis]
+  );
+
+  // Firebase Auth subscription + contexta:// deep link handoff
+  useEffect(() => {
+    const unsubAuth = subscribeDesktopAuth((nextUser) => {
+      setUser(nextUser);
+      if (!nextUser) {
+        setProfile(null);
+        setSettings(null);
+      }
+    });
+
+    const handleCustomToken = async (customToken: string) => {
+      try {
+        await signInDesktopWithCustomToken(customToken);
+        setErrorBanner(null);
+        setShowAccountPanel(false);
+      } catch (err) {
+        setErrorBanner(
+          err instanceof Error ? err.message : "Failed to complete desktop sign-in."
+        );
+      }
+    };
+
+    const unsubToken = window.contexta.onAuthToken((token) => {
+      void handleCustomToken(token);
+    });
+
+    void window.contexta.consumePendingAuthToken().then((pending) => {
+      if (pending) {
+        void handleCustomToken(pending);
+      }
+    });
+
+    return () => {
+      unsubAuth();
+      unsubToken();
+    };
+  }, []);
+
+  // Real-time Firestore listeners for user plan (Pro unlock) and settings
+  useEffect(() => {
+    if (!user?.uid) return;
+    const unsubProfile = subscribeUserProfile(user.uid, (nextProfile) => {
+      setProfile(nextProfile);
+    });
+    const unsubSettings = subscribeUserSettings(user.uid, (nextSettings) => {
+      setSettings(nextSettings);
+      if (nextSettings?.activePersona) {
+        setPersona(nextSettings.activePersona);
+      }
+    });
+    return () => {
+      unsubProfile();
+      unsubSettings();
+    };
+  }, [user?.uid]);
+
+  // Electron capture & permission listeners
   useEffect(() => {
     void refreshPermissions();
 
     const unsubCapture = window.contexta.onCaptureResult((payload) => {
-      setErrorBanner(null);
-      setShowQuickInput(false);
-      setShowPermissions(false);
-      setPinned(false);
-      setCapture(payload);
+      startCaptureAnalysis(payload);
     });
 
     const unsubError = window.contexta.onCaptureError((err) => {
@@ -61,6 +218,7 @@ function FloatingAssistant() {
 
     const unsubFallback = window.contexta.onSmartCaptureFallback((fallback) => {
       setShowPermissions(false);
+      setShowAccountPanel(false);
       setCapture(null);
       setShowQuickInput(true);
       setQuickInputText(fallback.fallbackClipboardText ?? "");
@@ -79,26 +237,47 @@ function FloatingAssistant() {
       unsubFallback();
       unsubClipboardImg();
     };
-  }, [refreshPermissions]);
+  }, [refreshPermissions, startCaptureAnalysis]);
 
   // Keep the frameless Electron window sized tightly to the visible UI.
   useEffect(() => {
-    let width = 420;
+    let width = 460;
     let height = 74;
 
     if (capture || showPermissions) {
-      width = 450;
-      height = 575;
+      width = 468;
+      height = 585;
+    } else if (showAccountPanel) {
+      width = 460;
+      height = 240;
     } else if (showQuickInput) {
-      width = 440;
+      width = 460;
       height = 175;
     } else if (clipboardImg.available || errorBanner) {
-      width = 420;
-      height = 114;
+      width = 460;
+      height = 116;
     }
 
     void window.contexta.resizeWindow(width, height);
-  }, [capture, showPermissions, showQuickInput, clipboardImg.available, errorBanner]);
+  }, [capture, showPermissions, showAccountPanel, showQuickInput, clipboardImg.available, errorBanner]);
+
+  function openDesktopSignIn() {
+    void window.contexta.openExternal(`${API_BASE_URL}/auth/desktop`);
+  }
+
+  async function handleUpgradeToPro() {
+    setErrorBanner(null);
+    if (!user) {
+      openDesktopSignIn();
+      return;
+    }
+    try {
+      const checkoutUrl = await createCheckoutUrl();
+      await window.contexta.openExternal(checkoutUrl);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Failed to start checkout.");
+    }
+  }
 
   async function handleSmartCapture() {
     setErrorBanner(null);
@@ -129,10 +308,7 @@ function FloatingAssistant() {
         maxWidth: 1440,
         quality: 0.75,
       });
-      setShowPermissions(false);
-      setShowQuickInput(false);
-      setPinned(false);
-      setCapture({
+      startCaptureAnalysis({
         mode: "screen",
         imageBase64: compressed.imageBase64,
         previewDataUrl: compressed.dataUrl,
@@ -167,10 +343,7 @@ function FloatingAssistant() {
         quality: 0.75,
       });
       await window.contexta.dismissClipboardImage();
-      setShowPermissions(false);
-      setShowQuickInput(false);
-      setPinned(false);
-      setCapture({
+      startCaptureAnalysis({
         mode: "region",
         imageBase64: compressed.imageBase64,
         previewDataUrl: compressed.dataUrl,
@@ -186,16 +359,50 @@ function FloatingAssistant() {
   function submitQuickInput() {
     const trimmed = quickInputText.trim();
     if (!trimmed) return;
-    setErrorBanner(null);
-    setShowQuickInput(false);
-    setPinned(false);
     if (/^https?:\/\/\S+$/i.test(trimmed)) {
-      setCapture({ mode: "url", url: trimmed });
+      startCaptureAnalysis({ mode: "url", url: trimmed });
     } else {
-      setCapture({ mode: "text", content: trimmed });
+      startCaptureAnalysis({ mode: "text", content: trimmed });
     }
   }
 
+  function handleChangePersona(next: PersonaId) {
+    setPersona(next);
+    if (capture) {
+      setMessages([]);
+      setPinned(false);
+      void runAnalysis(capture, next);
+    }
+  }
+
+  async function handleTogglePin() {
+    if (!analysis?.captureId) return;
+    const nextPinned = !pinned;
+    setPinned(nextPinned);
+    try {
+      await setCapturePinned(analysis.captureId, nextPinned);
+    } catch {
+      setPinned(!nextPinned);
+    }
+  }
+
+  async function handleSendQuestion(question: string) {
+    if (!analysis?.captureId) return;
+    setChatError(null);
+    setMessages((prev) => [...prev, { role: "user", content: question }]);
+    setSendingChat(true);
+    try {
+      const answer = await sendFollowUpRequest(analysis.captureId, question);
+      setMessages((prev) => [...prev, { role: "assistant", content: answer }]);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Failed to send follow-up.");
+    } finally {
+      setSendingChat(false);
+    }
+  }
+
+  const userPlan = profile?.plan ?? "free";
+  const freeRemaining = Math.max(0, 5 - (profile?.freeCapturesUsedToday ?? 0));
   const needsAttention =
     permissions?.platform === "darwin" &&
     (permissions.screen !== "granted" || !permissions.accessibility);
@@ -203,7 +410,7 @@ function FloatingAssistant() {
   return (
     <div className="w-full h-full p-2 flex flex-col items-center gap-2 bg-transparent">
       {/* Always-On-Top Translucent Floating Pill */}
-      <div className="drag-region flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/85 backdrop-blur-2xl px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
+      <div className="drag-region flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/88 backdrop-blur-2xl px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
         <div
           className="flex items-center gap-1 pl-1 pr-1 text-slate-400 cursor-grab active:cursor-grabbing"
           title="Drag Contexta pill"
@@ -228,6 +435,7 @@ function FloatingAssistant() {
           onClick={() => {
             setCapture(null);
             setShowPermissions(false);
+            setShowAccountPanel(false);
             setQuickInputHint(null);
             setShowQuickInput((v) => !v);
           }}
@@ -266,6 +474,7 @@ function FloatingAssistant() {
           onClick={() => {
             setCapture(null);
             setShowQuickInput(false);
+            setShowAccountPanel(false);
             setShowPermissions((v) => !v);
           }}
           className="no-drag relative rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
@@ -276,10 +485,47 @@ function FloatingAssistant() {
             <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400" />
           )}
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setCapture(null);
+            setShowQuickInput(false);
+            setShowPermissions(false);
+            setShowAccountPanel((v) => !v);
+          }}
+          className={`no-drag inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
+            user
+              ? userPlan === "pro"
+                ? "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                : "bg-white/10 text-slate-200 hover:bg-white/15"
+              : "bg-white/5 text-slate-300 hover:bg-white/15"
+          }`}
+          title={user ? "Account & plan" : "Sign in"}
+        >
+          {user ? (
+            userPlan === "pro" ? (
+              <>
+                <Crown className="h-3 w-3 text-amber-400" />
+                <span>Pro</span>
+              </>
+            ) : (
+              <>
+                <UserIcon className="h-3 w-3" />
+                <span>{freeRemaining}/5</span>
+              </>
+            )
+          ) : (
+            <>
+              <LogIn className="h-3 w-3" />
+              <span>Sign in</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Clipboard Image Bonus Chip */}
-      {clipboardImg.available && !capture && !showPermissions && (
+      {clipboardImg.available && !capture && !showPermissions && !showAccountPanel && (
         <div className="no-drag flex items-center gap-2 rounded-full border border-indigo-400/30 bg-slate-950/90 backdrop-blur-xl px-3 py-1 text-xs text-indigo-200 shadow-lg">
           <button
             type="button"
@@ -303,14 +549,85 @@ function FloatingAssistant() {
       )}
 
       {/* Error Banner */}
-      {errorBanner && !capture && !showPermissions && (
+      {errorBanner && !capture && !showPermissions && !showAccountPanel && (
         <div className="no-drag rounded-xl border border-rose-500/40 bg-slate-950/90 px-3 py-1.5 text-[11px] text-rose-300 shadow-lg">
           {errorBanner}
         </div>
       )}
 
+      {/* Account & Plan Panel */}
+      {showAccountPanel && !capture && !showPermissions && (
+        <div className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/92 backdrop-blur-2xl p-4 text-slate-100 shadow-2xl space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-xs font-semibold text-white">
+                {user ? profile?.email || user.email || "Signed in" : "Connect Contexta Account"}
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {user
+                  ? userPlan === "pro"
+                    ? "Contexta Pro — Unlimited captures & custom personas"
+                    : `Free Plan — ${freeRemaining} of 5 captures remaining today`
+                  : isFirebaseConfigured()
+                    ? "Sign in via browser to sync history, personas, and Pro status."
+                    : "Set VITE_FIREBASE_* keys in apps/desktop/.env to enable sign-in."}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAccountPanel(false)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!user ? (
+              <button
+                type="button"
+                onClick={openDesktopSignIn}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-400 transition"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Sign In via Browser
+              </button>
+            ) : (
+              <>
+                {userPlan !== "pro" && (
+                  <button
+                    type="button"
+                    onClick={() => void handleUpgradeToPro()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 transition"
+                  >
+                    <Crown className="h-3.5 w-3.5" />
+                    Upgrade to Pro
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void window.contexta.openExternal(`${API_BASE_URL}/dashboard`)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Dashboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void signOutDesktop()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-400 hover:bg-white/5 hover:text-white transition"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Quick-Paste / URL Input */}
-      {showQuickInput && !capture && !showPermissions && (
+      {showQuickInput && !capture && !showPermissions && !showAccountPanel && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -318,9 +635,7 @@ function FloatingAssistant() {
           }}
           className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-2xl p-3 shadow-2xl space-y-2"
         >
-          {quickInputHint && (
-            <p className="text-[11px] text-amber-300">{quickInputHint}</p>
-          )}
+          {quickInputHint && <p className="text-[11px] text-amber-300">{quickInputHint}</p>}
           <div className="flex items-center gap-2">
             <input
               type="text"
@@ -354,10 +669,26 @@ function FloatingAssistant() {
       {capture && !showPermissions && (
         <AiCard
           capture={capture}
+          analysis={analysis}
+          analyzing={analyzing}
+          analyzeError={analyzeError}
+          messages={messages}
+          sendingChat={sendingChat}
+          chatError={chatError}
           persona={persona}
+          userPlan={userPlan}
+          autoSuggest={settings?.autoSuggest ?? true}
           pinned={pinned}
-          onChangePersona={setPersona}
-          onTogglePin={() => setPinned((p) => !p)}
+          onChangePersona={handleChangePersona}
+          onTogglePin={() => void handleTogglePin()}
+          onSendQuestion={(q) => void handleSendQuestion(q)}
+          onSignIn={openDesktopSignIn}
+          onUpgrade={() => void handleUpgradeToPro()}
+          onCaptureRegionFallback={() => {
+            setCapture(null);
+            void handleRegionCrop();
+          }}
+          onRetryAnalyze={() => void runAnalysis(capture, persona)}
           onClose={() => setCapture(null)}
         />
       )}

@@ -72,3 +72,4 @@ export async function compressImageDataUrl(
     bytes: estimateBase64Bytes(imageBase64),
   };
 }
+

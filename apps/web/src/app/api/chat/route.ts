@@ -4,9 +4,14 @@ import { AuthError, verifyBearerToken } from "@/lib/auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { generateFollowUpReply } from "@/lib/gemini";
 import { resolvePersonaPrompt } from "@/lib/personas";
+import { corsPreflightResponse } from "@/lib/cors";
 import type { CaptureMode, ChatMessage, ChatRequestBody, PersonaId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+export function OPTIONS() {
+  return corsPreflightResponse();
+}
 
 export async function POST(req: NextRequest) {
   try {

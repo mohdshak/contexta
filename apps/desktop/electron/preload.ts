@@ -47,6 +47,9 @@ contextBridge.exposeInMainWorld("contexta", {
   getPermissions: (): Promise<PermissionStatus> =>
     ipcRenderer.invoke("contexta:get-permissions"),
 
+  consumePendingAuthToken: (): Promise<string | null> =>
+    ipcRenderer.invoke("contexta:consume-pending-auth-token"),
+
   openPermissionSettings: (target: "screen" | "accessibility"): Promise<void> =>
     ipcRenderer.invoke("contexta:open-permission-settings", target),
 
@@ -109,3 +112,4 @@ contextBridge.exposeInMainWorld("contexta", {
   onAuthToken: (cb: (customToken: string) => void) =>
     subscribe("contexta:auth-token", cb),
 });
+
