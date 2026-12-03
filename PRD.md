@@ -282,3 +282,4 @@ VITE_FIREBASE_APP_ID=
 2. **Phase 2: Floating Desktop Shell (`apps/desktop`)** — Scaffold Electron + React + Tailwind, frameless `alwaysOnTop` translucent pill, macOS permission checks, and all 4 capture modes (`text`, `url`, `region` crosshair cropper, `screen` with JPEG compression).
 3. **Phase 3: End-to-End AI Loop & Live Customization** — Wire desktop auth handshake (`contexta://`), connect captures to `/api/analyze`, render expanded context + suggested questions + follow-up chat + live persona switching.
 4. **Phase 4: Web Dashboard, History & Vercel Deployment** — Build `/dashboard` (searchable history + persona customization), test Stripe Checkout end-to-end with `stripe listen --forward-to`, and deploy `apps/web` to Vercel via GitHub.
+
