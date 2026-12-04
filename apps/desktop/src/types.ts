@@ -92,6 +92,7 @@ export interface ContextaDesktopAPI {
   dismissClipboardImage: () => Promise<void>;
   copyText: (text: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
+  openWorkspace: (tab?: "history" | "studio") => Promise<void>;
   quitApp: () => Promise<void>;
   onCaptureResult: (cb: (payload: CapturePayload) => void) => () => void;
   onCaptureError: (cb: (payload: { code: string; message: string }) => void) => () => void;
@@ -99,6 +100,7 @@ export interface ContextaDesktopAPI {
   onClipboardImage: (cb: (payload: ClipboardImageEvent) => void) => () => void;
   onCropSnapshot: (cb: (payload: CropSnapshotPayload) => void) => () => void;
   onAuthToken: (cb: (customToken: string) => void) => () => void;
+  onWorkspaceTab: (cb: (tab: "history" | "studio") => void) => () => void;
 }
 
 declare global {

@@ -50,8 +50,8 @@ export async function POST(req: NextRequest) {
         : email
           ? { customer_email: email }
           : {}),
-      success_url: `${appUrl}/dashboard?upgrade=success`,
-      cancel_url: `${appUrl}/dashboard?upgrade=cancelled`,
+      success_url: `${appUrl}/?upgrade=success`,
+      cancel_url: `${appUrl}/?upgrade=cancelled`,
     });
 
     if (!session.url) {

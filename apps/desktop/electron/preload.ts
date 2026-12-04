@@ -95,6 +95,9 @@ contextBridge.exposeInMainWorld("contexta", {
   openExternal: (url: string): Promise<void> =>
     ipcRenderer.invoke("contexta:open-external", url),
 
+  openWorkspace: (tab?: "history" | "studio"): Promise<void> =>
+    ipcRenderer.invoke("contexta:open-workspace", tab),
+
   quitApp: (): Promise<void> =>
     ipcRenderer.invoke("contexta:quit-app"),
 
@@ -115,5 +118,8 @@ contextBridge.exposeInMainWorld("contexta", {
 
   onAuthToken: (cb: (customToken: string) => void) =>
     subscribe("contexta:auth-token", cb),
+
+  onWorkspaceTab: (cb: (tab: "history" | "studio") => void) =>
+    subscribe("contexta:workspace-tab", cb),
 });
 

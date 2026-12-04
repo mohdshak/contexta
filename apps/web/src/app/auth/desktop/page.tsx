@@ -150,11 +150,11 @@ export default function DesktopAuthPage() {
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/75 p-6 space-y-5 shadow-2xl">
         <div className="flex items-center justify-between">
           <Link
-            href="/dashboard"
+            href="/"
             className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Dashboard
+            Back to Home
           </Link>
           {isDesktopConnected && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">

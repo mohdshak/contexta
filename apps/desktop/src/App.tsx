@@ -3,14 +3,15 @@ import type { User } from "firebase/auth";
 import {
   Crop,
   Crown,
-  ExternalLink,
   GripVertical,
   Image as ImageIcon,
+  LayoutGrid,
   Link2,
   LogIn,
   LogOut,
   Maximize2,
   ShieldAlert,
+  Sliders,
   Sparkles,
   User as UserIcon,
   X,
@@ -18,6 +19,7 @@ import {
 import { AiCard, type AnalyzeUiError } from "./components/AiCard";
 import { CropOverlay } from "./components/CropOverlay";
 import { PermissionCard } from "./components/PermissionCard";
+import { WorkspaceWindow } from "./components/WorkspaceWindow";
 import {
   API_BASE_URL,
   AuthRequiredError,
@@ -257,7 +259,7 @@ function FloatingAssistant() {
 
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const targetWidth = 495;
+      const targetWidth = 530;
       const targetHeight = Math.max(58, Math.ceil(rect.height) + 4);
       void window.contexta.resizeWindow(targetWidth, targetHeight);
     };
@@ -501,6 +503,15 @@ function FloatingAssistant() {
 
         <button
           type="button"
+          onClick={() => void window.contexta.openWorkspace("history")}
+          className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
+          title="Open Contexta Workspace (History & Studio)"
+        >
+          <LayoutGrid className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
           onClick={() => {
             setCapture(null);
             setShowQuickInput(false);
@@ -646,11 +657,25 @@ function FloatingAssistant() {
                 )}
                 <button
                   type="button"
-                  onClick={() => void window.contexta.openExternal(`${API_BASE_URL}/dashboard`)}
+                  onClick={() => {
+                    setShowAccountPanel(false);
+                    void window.contexta.openWorkspace("history");
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Dashboard
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Open Workspace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAccountPanel(false);
+                    void window.contexta.openWorkspace("studio");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+                >
+                  <Sliders className="h-3.5 w-3.5" />
+                  Studio
                 </button>
                 <button
                   type="button"
@@ -747,6 +772,11 @@ export default function App() {
 
   if (hash === "#/crop") {
     return <CropOverlay />;
+  }
+
+  if (hash.startsWith("#/workspace")) {
+    const initialTab = hash.includes("tab=studio") ? "studio" : "history";
+    return <WorkspaceWindow initialTab={initialTab} />;
   }
 
   return <FloatingAssistant />;

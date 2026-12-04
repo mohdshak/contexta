@@ -1,6 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   Check,
   Crop,
   Crown,
@@ -9,9 +9,11 @@ import {
   Layers,
   Maximize2,
   MessageSquare,
+  Monitor,
   Sparkles,
   Type as TypeIcon,
 } from "lucide-react";
+import { UpgradeBanner } from "@/components/UpgradeBanner";
 
 const MAC_DMG_URL =
   "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.0-arm64.dmg";
@@ -67,7 +69,7 @@ const PERSONAS = [
   },
   {
     name: "Custom Prompt",
-    detail: "Author your own persistent system instructions in the Customization Studio (Pro).",
+    detail: "Author your own persistent system instructions inside the Desktop Studio (Pro).",
   },
 ];
 
@@ -97,29 +99,35 @@ export default function HomePage() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/auth/desktop"
-              className="hidden sm:inline-flex rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
             >
+              <Monitor className="h-3.5 w-3.5" />
               Connect Desktop
             </Link>
-            <Link
-              href="/dashboard"
+            <a
+              href={MAC_DMG_URL}
+              download="Contexta-0.1.0-arm64.dmg"
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400 transition"
             >
-              Dashboard
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+              <Download className="h-3.5 w-3.5" />
+              Download App
+            </a>
           </div>
         </div>
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden px-6 pt-20 pb-24">
+      <section id="download" className="relative overflow-hidden px-6 pt-16 pb-24">
         <div className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-96 max-w-3xl rounded-full bg-indigo-600/20 blur-[120px]" />
 
         <div className="relative mx-auto max-w-5xl text-center space-y-7">
+          <Suspense fallback={null}>
+            <UpgradeBanner />
+          </Suspense>
+
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-medium text-indigo-300">
             <Sparkles className="h-3.5 w-3.5" />
-            Powered by Gemini Flash · Electron + Next.js + Stripe
+            All-in-One Desktop Assistant · Powered by Gemini Flash &amp; Stripe
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight text-white leading-[1.08]">
@@ -130,9 +138,8 @@ export default function HomePage() {
           </h1>
 
           <p className="mx-auto max-w-2xl text-base sm:text-lg text-slate-300 leading-relaxed">
-            Contexta is an always-on-top floating desktop AI assistant that captures text, URLs,
-            cropped UI regions, or full screens from any app—expanding meaning with suggested
-            questions and interactive Q&amp;A.
+            An always-on-top floating capture pill plus a full native Desktop Workspace for
+            searchable history, custom AI personas, and multi-turn Q&amp;A—all inside one app.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -154,10 +161,11 @@ export default function HomePage() {
               Download for Windows (.exe)
             </a>
             <Link
-              href="/dashboard"
+              href="/auth/desktop"
               className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
             >
-              Open Web Dashboard
+              <Monitor className="h-4 w-4" />
+              Connect Desktop Account
             </Link>
           </div>
 
@@ -213,7 +221,7 @@ export default function HomePage() {
           </h2>
           <p className="text-slate-400">
             Contexta automatically routes selected text, links, cropped regions, or full screens
-            into structured Gemini analysis.
+            into structured Gemini analysis—saved straight to your Desktop Workspace.
           </p>
         </div>
 
@@ -250,7 +258,8 @@ export default function HomePage() {
             Switch lenses without re-capturing.
           </h2>
           <p className="text-slate-400">
-            Re-run any active capture under a different persona directly from the floating widget.
+            Re-run any active capture under a different persona directly from the floating pill or
+            Desktop Studio.
           </p>
         </div>
 
@@ -274,8 +283,8 @@ export default function HomePage() {
             Start free. Unlock unlimited with Pro.
           </h2>
           <p className="text-slate-400 text-sm">
-            Stripe Checkout unlocks Contexta Pro in real time inside your desktop widget without
-            restarting.
+            Upgrade directly from the Contexta Desktop app via Stripe Checkout—Pro unlocks in real
+            time without restarting.
           </p>
         </div>
 
@@ -295,7 +304,7 @@ export default function HomePage() {
                   "5 captures per day (resets daily UTC)",
                   "All 4 input modes (Text, URL, Region, Screen)",
                   "Built-in Strategist, Builder/Dev & ELI5 personas",
-                  "Synced web dashboard & follow-up Q&A",
+                  "Searchable Desktop Workspace & follow-up Q&A",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <Check className="h-4 w-4 text-indigo-400 shrink-0 mt-0.5" />
@@ -305,27 +314,26 @@ export default function HomePage() {
               </ul>
             </div>
 
-            <Link
-              href="/dashboard"
+            <a
+              href={MAC_DMG_URL}
+              download="Contexta-0.1.0-arm64.dmg"
               className="block text-center rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
             >
-              Get Started Free
-            </Link>
+              Download Free Desktop App
+            </a>
           </div>
 
           {/* Pro */}
           <div className="rounded-2xl border border-indigo-500/50 bg-gradient-to-b from-indigo-950/50 to-slate-900/80 p-7 flex flex-col justify-between space-y-6 shadow-2xl">
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                    Contexta Pro
-                    <Crown className="h-4 w-4 text-amber-400" />
-                  </h3>
-                  <p className="text-xs text-slate-300">
-                    For builders, researchers, and operators working at full speed.
-                  </p>
-                </div>
+              <div>
+                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                  Contexta Pro
+                  <Crown className="h-4 w-4 text-amber-400" />
+                </h3>
+                <p className="text-xs text-slate-300">
+                  For builders, researchers, and operators working at full speed.
+                </p>
               </div>
               <div className="text-3xl font-semibold text-white">
                 Pro <span className="text-sm font-normal text-slate-400">via Stripe Checkout</span>
@@ -333,7 +341,7 @@ export default function HomePage() {
               <ul className="space-y-2.5 text-sm text-slate-200">
                 {[
                   "Unlimited daily captures across all 4 modes",
-                  "Custom System Prompts in Customization Studio",
+                  "Custom System Prompts in Desktop Studio",
                   "Full multimodal Gemini Flash analysis",
                   "Instant real-time unlock in Electron via Firestore",
                 ].map((item) => (
@@ -346,10 +354,10 @@ export default function HomePage() {
             </div>
 
             <Link
-              href="/dashboard"
+              href="/auth/desktop"
               className="block text-center rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 transition"
             >
-              Upgrade in Dashboard
+              Connect Desktop &amp; Upgrade
             </Link>
           </div>
         </div>
@@ -368,9 +376,9 @@ export default function HomePage() {
             >
               GitHub
             </a>
-            <Link href="/dashboard" className="hover:text-slate-300 transition">
-              Dashboard
-            </Link>
+            <a href="#download" className="hover:text-slate-300 transition">
+              Download
+            </a>
             <Link href="/auth/desktop" className="hover:text-slate-300 transition">
               Desktop Auth
             </Link>

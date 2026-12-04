@@ -8,15 +8,20 @@ import {
   type User,
 } from "firebase/auth";
 import {
+  Timestamp,
+  collection,
+  deleteDoc,
   doc,
   getFirestore,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type Firestore,
 } from "firebase/firestore";
-import type { UserProfileState, UserSettingsState } from "../types";
+import type { CaptureMode, PersonaId, UserProfileState, UserSettingsState } from "../types";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -140,6 +145,111 @@ export function subscribeUserSettings(
     (err) => {
       console.warn("User settings snapshot error:", err);
     }
+  );
+}
+
+export interface DesktopCaptureItem {
+  id: string;
+  mode: CaptureMode;
+  sourcePreview: string;
+  personaUsed: PersonaId;
+  expandedContext: string;
+  suggestedQuestions: string[];
+  messages: { role: "user" | "assistant"; content: string }[];
+  pinned: boolean;
+  createdAtMs: number;
+}
+
+function extractMillis(ts: unknown): number {
+  if (ts instanceof Timestamp) return ts.toMillis();
+  if (
+    ts &&
+    typeof ts === "object" &&
+    "toMillis" in ts &&
+    typeof (ts as { toMillis: unknown }).toMillis === "function"
+  ) {
+    return (ts as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
+export function subscribeUserCaptures(
+  uid: string,
+  cb: (items: DesktopCaptureItem[]) => void
+): () => void {
+  if (!isFirebaseConfigured()) return () => {};
+  const db = getDesktopDb();
+  const capturesQuery = query(collection(db, "captures"), where("userId", "==", uid));
+  return onSnapshot(
+    capturesQuery,
+    (snap) => {
+      const items: DesktopCaptureItem[] = snap.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const mode: CaptureMode =
+          d.mode === "url" || d.mode === "region" || d.mode === "screen" ? d.mode : "text";
+        const personaUsed: PersonaId =
+          d.personaUsed === "builder" ||
+          d.personaUsed === "eli5" ||
+          d.personaUsed === "custom"
+            ? d.personaUsed
+            : "strategist";
+
+        return {
+          id: docSnap.id,
+          mode,
+          sourcePreview: typeof d.sourcePreview === "string" ? d.sourcePreview : "",
+          personaUsed,
+          expandedContext: typeof d.expandedContext === "string" ? d.expandedContext : "",
+          suggestedQuestions: Array.isArray(d.suggestedQuestions)
+            ? d.suggestedQuestions.filter((q): q is string => typeof q === "string")
+            : [],
+          messages: Array.isArray(d.messages)
+            ? d.messages
+                .filter(
+                  (m): m is { role: "user" | "assistant"; content: string } =>
+                    Boolean(m) &&
+                    (m.role === "user" || m.role === "assistant") &&
+                    typeof m.content === "string"
+                )
+                .map((m) => ({ role: m.role, content: m.content }))
+            : [],
+          pinned: Boolean(d.pinned),
+          createdAtMs: extractMillis(d.createdAt),
+        };
+      });
+
+      items.sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.createdAtMs - a.createdAtMs;
+      });
+
+      cb(items);
+    },
+    (err) => {
+      console.warn("Captures snapshot error:", err);
+    }
+  );
+}
+
+export async function deleteCapture(captureId: string): Promise<void> {
+  const db = getDesktopDb();
+  await deleteDoc(doc(db, "captures", captureId));
+}
+
+export async function saveUserSettings(
+  uid: string,
+  settings: Pick<UserSettingsState, "activePersona" | "customSystemPrompt" | "autoSuggest">
+): Promise<void> {
+  const db = getDesktopDb();
+  await setDoc(
+    doc(db, "settings", uid),
+    {
+      activePersona: settings.activePersona,
+      customSystemPrompt: settings.customSystemPrompt,
+      autoSuggest: settings.autoSuggest,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
   );
 }
 

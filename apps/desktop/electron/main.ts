@@ -40,6 +40,7 @@ type RegionSubmitPayload = {
 };
 
 let mainWindow: BrowserWindow | null = null;
+let workspaceWindow: BrowserWindow | null = null;
 let cropWindow: BrowserWindow | null = null;
 let pendingCropSnapshot: CropSnapshotPayload | null = null;
 let pendingAuthToken: string | null = null;
@@ -91,8 +92,8 @@ function getPermissionStatus(): PermissionStatus {
 
 function createMainWindow(): BrowserWindow {
   const primaryWorkArea = screen.getPrimaryDisplay().workArea;
-  const initialWidth = 420;
-  const initialHeight = 84;
+  const initialWidth = 530;
+  const initialHeight = 76;
   const x = Math.round(primaryWorkArea.x + (primaryWorkArea.width - initialWidth) / 2);
   const y = Math.round(primaryWorkArea.y + 28);
 
@@ -126,6 +127,44 @@ function createMainWindow(): BrowserWindow {
     mainWindow = null;
   });
 
+  return win;
+}
+
+function openWorkspaceWindow(tab: "history" | "studio" = "history"): BrowserWindow {
+  const hashRoute = tab === "studio" ? "/workspace?tab=studio" : "/workspace";
+
+  if (workspaceWindow && !workspaceWindow.isDestroyed()) {
+    if (workspaceWindow.isMinimized()) workspaceWindow.restore();
+    workspaceWindow.show();
+    workspaceWindow.focus();
+    workspaceWindow.webContents.send("contexta:workspace-tab", tab);
+    return workspaceWindow;
+  }
+
+  const win = new BrowserWindow({
+    width: 1080,
+    height: 740,
+    minWidth: 840,
+    minHeight: 560,
+    backgroundColor: "#07090f",
+    title: "Contexta Workspace",
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 16, y: 18 } } : {}),
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  loadRenderer(win, hashRoute);
+
+  win.on("closed", () => {
+    workspaceWindow = null;
+  });
+
+  workspaceWindow = win;
   return win;
 }
 
@@ -375,6 +414,18 @@ function handleProtocolUrl(rawUrl: string) {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== `${PROTOCOL_SCHEME}:`) return;
+
+    if (parsed.hostname === "open") {
+      if (workspaceWindow && !workspaceWindow.isDestroyed()) {
+        workspaceWindow.show();
+        workspaceWindow.focus();
+      } else if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+      return;
+    }
+
     const customToken = parsed.searchParams.get("customToken");
     if (!customToken) return;
 
@@ -383,6 +434,9 @@ function handleProtocolUrl(rawUrl: string) {
       mainWindow.webContents.send("contexta:auth-token", customToken);
       mainWindow.show();
       mainWindow.focus();
+    }
+    if (workspaceWindow && !workspaceWindow.isDestroyed()) {
+      workspaceWindow.webContents.send("contexta:auth-token", customToken);
     }
   } catch {
     // Ignore malformed protocol URLs.
@@ -552,6 +606,10 @@ app.whenReady().then(() => {
     } catch {
       // Ignore invalid external URLs.
     }
+  });
+
+  ipcMain.handle("contexta:open-workspace", (_event, tab?: "history" | "studio") => {
+    openWorkspaceWindow(tab === "studio" ? "studio" : "history");
   });
 
   ipcMain.handle("contexta:quit-app", () => {
