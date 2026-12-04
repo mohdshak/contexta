@@ -244,7 +244,10 @@ function FloatingAssistant() {
       setShowQuickInput(true);
       setQuickInputText(fallback.fallbackClipboardText ?? "");
       setQuickInputHint(
-        "Accessibility permission is off — paste text/URL below or use Crop / Screen."
+        fallback.reason === "ACCESSIBILITY_REQUIRED"
+          ? "Accessibility permission is off — paste text/URL below or grant access."
+          : fallback.message ||
+              "Could not read active selection automatically — paste text/URL below."
       );
     });
 

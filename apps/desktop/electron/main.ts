@@ -12,16 +12,18 @@ import {
   shell,
   systemPreferences,
 } from "electron";
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createContextaTrayIcon } from "./trayIcon";
 
 const execFileAsync = promisify(execFile);
+const nodeRequire = createRequire(__filename);
 
-const NATIVE_SHELL_VERSION = "0.1.2";
+const NATIVE_SHELL_VERSION = "0.1.3";
 const PROTOCOL_SCHEME = "contexta";
 const GLOBAL_HOTKEY = "CommandOrControl+Shift+Space";
 const CLIPBOARD_PROBE_SENTINEL = "__CONTEXTA_CLIPBOARD_PROBE__";
@@ -62,9 +64,55 @@ let dismissedClipboardSig = "";
 let lastClipboardText = "";
 let suppressClipboardUntil = 0;
 let autoDetectEnabled = true;
-let watcherProcess: ChildProcess | null = null;
+let watcherActive = false;
 let clipboardPollTimer: NodeJS.Timeout | null = null;
 let updateInProgress = false;
+
+interface ContextaNativeAddon {
+  isAxTrusted: () => boolean;
+  probeSelection: () => string | null;
+  simulateCopy: () => boolean;
+  startWatch: (ignorePid: number, onEvent: (jsonStr: string) => void) => boolean;
+  stopWatch: () => void;
+}
+
+let cachedNativeAddon: ContextaNativeAddon | null | undefined;
+
+function getNativeAddon(): ContextaNativeAddon | null {
+  if (process.platform !== "darwin") return null;
+  if (cachedNativeAddon !== undefined) return cachedNativeAddon;
+
+  const candidates = [
+    path.join(__dirname, "../resources/contexta_native.node"),
+    path.join(process.resourcesPath, "resources", "contexta_native.node"),
+  ];
+
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      cachedNativeAddon = nodeRequire(candidate) as ContextaNativeAddon;
+      return cachedNativeAddon;
+    } catch {
+      // Try next candidate path.
+    }
+  }
+
+  cachedNativeAddon = null;
+  return null;
+}
+
+function isMacAccessibilityTrusted(): boolean {
+  if (process.platform !== "darwin") return true;
+  const addon = getNativeAddon();
+  if (addon) {
+    try {
+      return addon.isAxTrusted();
+    } catch {
+      // Fallback to Electron API below.
+    }
+  }
+  return systemPreferences.isTrustedAccessibilityClient(false);
+}
 
 function getPrefsPath(): string {
   return path.join(app.getPath("userData"), "contexta-prefs.json");
@@ -350,7 +398,7 @@ function getPermissionStatus(): PermissionStatus {
     } else {
       screenStatus = "unknown";
     }
-    accessibility = systemPreferences.isTrustedAccessibilityClient(false);
+    accessibility = isMacAccessibilityTrusted();
   }
 
   return {
@@ -706,6 +754,10 @@ async function openRegionCropper(): Promise<void> {
 
 async function simulateCopyKeystroke(): Promise<void> {
   if (process.platform === "darwin") {
+    const addon = getNativeAddon();
+    if (addon?.simulateCopy()) {
+      return;
+    }
     await execFileAsync("osascript", [
       "-e",
       'tell application "System Events" to keystroke "c" using command down',
@@ -723,18 +775,6 @@ async function simulateCopyKeystroke(): Promise<void> {
   }
 
   throw new Error("Simulated copy is not supported on this platform.");
-}
-
-function resolveWatcherBinary(): string | null {
-  if (process.platform !== "darwin") return null;
-  const candidates = [
-    path.join(__dirname, "../resources/contexta-watcher"),
-    path.join(process.resourcesPath, "resources", "contexta-watcher"),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return null;
 }
 
 function getClipboardImageSignature(img: Electron.NativeImage): string {
@@ -841,25 +881,17 @@ async function captureRegionRect(x: number, y: number, width: number, height: nu
 async function probeSelectionViaHelper(): Promise<
   { kind: "url"; url: string } | { kind: "text"; content: string } | null
 > {
-  const bin = resolveWatcherBinary();
-  if (!bin) return null;
-  if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
-    return null;
-  }
+  const addon = getNativeAddon();
+  if (!addon || !isMacAccessibilityTrusted()) return null;
 
   try {
-    const { stdout } = await execFileAsync(
-      bin,
-      ["--probe", "--ignore-pid", String(process.pid)],
-      { timeout: 1200 }
-    );
-    const parsed = JSON.parse(stdout.trim()) as {
-      ok?: boolean;
+    const raw = addon.probeSelection();
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
       type?: "url" | "text";
       url?: string;
       content?: string;
     };
-    if (!parsed.ok) return null;
     if (parsed.type === "url" && parsed.url) {
       return { kind: "url", url: parsed.url };
     }
@@ -873,93 +905,60 @@ async function probeSelectionViaHelper(): Promise<
 }
 
 function stopAutoWatcher() {
-  if (watcherProcess) {
-    try {
-      watcherProcess.kill();
-    } catch {
-      // Ignore already exited child.
-    }
-    watcherProcess = null;
+  if (!watcherActive) return;
+  watcherActive = false;
+  try {
+    getNativeAddon()?.stopWatch();
+  } catch {
+    // Ignore cleanup errors.
   }
 }
 
 function startAutoWatcher() {
   stopAutoWatcher();
-  const bin = resolveWatcherBinary();
-  if (!bin) return;
-  if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
-    return;
-  }
+  const addon = getNativeAddon();
+  if (!addon || !isMacAccessibilityTrusted()) return;
 
-  const child = spawn(bin, ["--watch", "--ignore-pid", String(process.pid)], {
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  watcherProcess = child;
+  const started = addon.startWatch(process.pid, (rawJson: string) => {
+    if (!autoDetectEnabled) return;
+    try {
+      const msg = JSON.parse(rawJson) as {
+        type?: string;
+        content?: string;
+        url?: string;
+        x?: number;
+        y?: number;
+        width?: number;
+        height?: number;
+      };
 
-  let buffer = "";
-  child.stdout?.setEncoding("utf8");
-  child.stdout?.on("data", (chunk: string) => {
-    buffer += chunk;
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      const trimmedLine = line.trim();
-      if (!trimmedLine) continue;
-      try {
-        const msg = JSON.parse(trimmedLine) as {
-          type?: string;
-          axTrusted?: number | boolean;
-          content?: string;
-          url?: string;
-          x?: number;
-          y?: number;
-          width?: number;
-          height?: number;
-        };
-
-        if (msg.type === "ready") {
-          const trusted = Boolean(msg.axTrusted);
-          mainWindow?.webContents.send("contexta:auto-detect-status", {
-            enabled: autoDetectEnabled,
-            axTrusted: trusted,
-          });
-          continue;
-        }
-
-        if (!autoDetectEnabled) continue;
-
-        if (msg.type === "url" && msg.url) {
-          showFloatingPill(false);
-          mainWindow?.webContents.send("contexta:capture-result", {
-            mode: "url",
-            url: msg.url,
-          });
-        } else if (msg.type === "text" && msg.content) {
-          showFloatingPill(false);
-          mainWindow?.webContents.send("contexta:capture-result", {
-            mode: "text",
-            content: msg.content,
-          });
-        } else if (
-          msg.type === "image" &&
-          typeof msg.x === "number" &&
-          typeof msg.y === "number" &&
-          typeof msg.width === "number" &&
-          typeof msg.height === "number"
-        ) {
-          void captureRegionRect(msg.x, msg.y, msg.width, msg.height);
-        }
-      } catch {
-        // Ignore malformed stdout line.
+      if (msg.type === "url" && msg.url) {
+        showFloatingPill(false);
+        mainWindow?.webContents.send("contexta:capture-result", {
+          mode: "url",
+          url: msg.url,
+        });
+      } else if (msg.type === "text" && msg.content) {
+        showFloatingPill(false);
+        mainWindow?.webContents.send("contexta:capture-result", {
+          mode: "text",
+          content: msg.content,
+        });
+      } else if (
+        msg.type === "image" &&
+        typeof msg.x === "number" &&
+        typeof msg.y === "number" &&
+        typeof msg.width === "number" &&
+        typeof msg.height === "number"
+      ) {
+        void captureRegionRect(msg.x, msg.y, msg.width, msg.height);
       }
+    } catch {
+      // Ignore malformed native event JSON.
     }
   });
 
-  child.on("exit", () => {
-    if (watcherProcess === child) {
-      watcherProcess = null;
-    }
-  });
+  watcherActive = Boolean(started);
 }
 
 function setAutoDetectMode(enabled: boolean) {
@@ -971,10 +970,7 @@ function setAutoDetectMode(enabled: boolean) {
   } else {
     stopAutoWatcher();
   }
-  const axTrusted =
-    process.platform === "darwin"
-      ? systemPreferences.isTrustedAccessibilityClient(false)
-      : true;
+  const axTrusted = isMacAccessibilityTrusted();
   mainWindow?.webContents.send("contexta:auto-detect-status", {
     enabled: autoDetectEnabled,
     axTrusted,
@@ -1021,7 +1017,7 @@ async function performSmartCapture(fromPillClick = false): Promise<{
   const previousText = clipboard.readText();
   const previousImgSig = getClipboardImageSignature(clipboard.readImage());
 
-  if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
+  if (process.platform === "darwin" && !isMacAccessibilityTrusted()) {
     showFloatingPill(true);
     mainWindow?.webContents.send("contexta:smart-capture-fallback", {
       reason: "ACCESSIBILITY_REQUIRED",
@@ -1224,10 +1220,7 @@ app.whenReady().then(() => {
   }
 
   mainWindow.webContents.on("did-finish-load", () => {
-    const axTrusted =
-      process.platform === "darwin"
-        ? systemPreferences.isTrustedAccessibilityClient(false)
-        : true;
+    const axTrusted = isMacAccessibilityTrusted();
     mainWindow?.webContents.send("contexta:auto-detect-status", {
       enabled: autoDetectEnabled,
       axTrusted,
@@ -1241,9 +1234,9 @@ app.whenReady().then(() => {
   clipboardPollTimer = setInterval(() => {
     if (
       autoDetectEnabled &&
-      !watcherProcess &&
+      !watcherActive &&
       process.platform === "darwin" &&
-      systemPreferences.isTrustedAccessibilityClient(false)
+      isMacAccessibilityTrusted()
     ) {
       startAutoWatcher();
       mainWindow?.webContents.send("contexta:auto-detect-status", {
@@ -1261,7 +1254,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle("contexta:get-permissions", () => {
     const perms = getPermissionStatus();
-    if (autoDetectEnabled && perms.accessibility && !watcherProcess) {
+    if (autoDetectEnabled && perms.accessibility && !watcherActive) {
       startAutoWatcher();
     }
     mainWindow?.webContents.send("contexta:auto-detect-status", {

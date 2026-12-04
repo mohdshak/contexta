@@ -1,7 +1,8 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <Cocoa/Cocoa.h>
-#import <math.h>
-#import <stdio.h>
+#include <node_api.h>
+#include <math.h>
+#include <string.h>
 
 static pid_t gIgnorePid = -1;
 static NSPoint gMouseDownLoc = {0, 0};
@@ -12,15 +13,25 @@ static NSString *gLastEmittedSig = @"";
 static NSString *gLastSelectedText = @"";
 static NSMutableSet<NSNumber *> *gAxEnabledPids = nil;
 static NSTimer *gSettleTimer = nil;
+static id gDownMonitor = nil;
+static id gDragMonitor = nil;
+static id gUpMonitor = nil;
+static id gKeyMonitor = nil;
+static id gActivateObserver = nil;
+static napi_threadsafe_function gTsfn = NULL;
 
-static void emitJson(NSDictionary *dict) {
+static void emitDictionaryToJs(NSDictionary *dict) {
+  if (!gTsfn || !dict) return;
   NSError *err = nil;
   NSData *data = [NSJSONSerialization dataWithJSONObject:dict options:0 error:&err];
   if (!data || err) return;
-  NSString *line = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-  if (!line) return;
-  fprintf(stdout, "%s\n", [line UTF8String]);
-  fflush(stdout);
+  NSString *jsonStr = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+  if (!jsonStr) return;
+  char *copy = strdup([jsonStr UTF8String]);
+  if (!copy) return;
+  if (napi_call_threadsafe_function(gTsfn, copy, napi_tsfn_nonblocking) != napi_ok) {
+    free(copy);
+  }
 }
 
 static void emitDebounced(NSDictionary *dict, NSString *sig) {
@@ -30,7 +41,7 @@ static void emitDebounced(NSDictionary *dict, NSString *sig) {
   }
   gLastEmittedSig = sig;
   gLastEmitTime = now;
-  emitJson(dict);
+  emitDictionaryToJs(dict);
 }
 
 static id copyAxAttr(AXUIElementRef el, CFStringRef attr) {
@@ -424,89 +435,226 @@ static void scheduleSettle(BOOL checkClickTarget, NSPoint mouseLoc, NSTimeInterv
                                                    }];
 }
 
-int main(int argc, const char *argv[]) {
-  @autoreleasepool {
-    BOOL probeOnly = NO;
-    BOOL watchMode = NO;
-
-    for (int i = 1; i < argc; i++) {
-      NSString *arg = [NSString stringWithUTF8String:argv[i]];
-      if ([arg isEqualToString:@"--probe"]) {
-        probeOnly = YES;
-      } else if ([arg isEqualToString:@"--watch"]) {
-        watchMode = YES;
-      } else if ([arg isEqualToString:@"--ignore-pid"] && i + 1 < argc) {
-        gIgnorePid = (pid_t)atoi(argv[++i]);
-      }
-    }
-
-    if (probeOnly) {
-      if (!AXIsProcessTrusted()) {
-        emitJson(@{@"ok" : @NO, @"reason" : @"AX_NOT_TRUSTED"});
-        return 0;
-      }
-      NSString *selected = readFocusedSelectedText();
-      NSDictionary *payload = classifyTextOrUrl(selected);
-      if (payload) {
-        NSMutableDictionary *out = [payload mutableCopy];
-        out[@"ok"] = @YES;
-        emitJson(out);
-      } else {
-        emitJson(@{@"ok" : @NO, @"reason" : @"NO_SELECTION"});
-      }
-      return 0;
-    }
-
-    if (!watchMode) {
-      emitJson(@{@"ok" : @YES, @"axTrusted" : @(AXIsProcessTrusted())});
-      return 0;
-    }
-
-    NSApplication *app = [NSApplication sharedApplication];
-    [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
-
-    emitJson(@{@"type" : @"ready", @"axTrusted" : @(AXIsProcessTrusted())});
-
-    [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
-                                           handler:^(NSEvent *ev) {
-                                             gMouseDownLoc = [NSEvent mouseLocation];
-                                             gMouseDownValid = YES;
-                                             gWasDragged = NO;
-                                             (void)ev;
-                                           }];
-
-    [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDragged
-                                           handler:^(__unused NSEvent *ev) {
-                                             if (!gMouseDownValid) return;
-                                             NSPoint cur = [NSEvent mouseLocation];
-                                             CGFloat dx = cur.x - gMouseDownLoc.x;
-                                             CGFloat dy = cur.y - gMouseDownLoc.y;
-                                             if (hypot(dx, dy) >= 8.0) {
-                                               gWasDragged = YES;
-                                             }
-                                           }];
-
-    [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseUp
-                                           handler:^(NSEvent *ev) {
-                                             NSPoint loc = [NSEvent mouseLocation];
-                                             BOOL isMultiClick = ev.clickCount >= 2;
-                                             BOOL inspectTarget = (!gWasDragged && !isMultiClick);
-                                             gMouseDownValid = NO;
-                                             scheduleSettle(inspectTarget, loc, 0.16);
-                                           }];
-
-    [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskKeyUp
-                                           handler:^(NSEvent *ev) {
-                                             NSEventModifierFlags flags = ev.modifierFlags;
-                                             BOOL shiftHeld = (flags & NSEventModifierFlagShift) != 0;
-                                             BOOL cmdA = ((flags & NSEventModifierFlagCommand) != 0) &&
-                                                         (ev.keyCode == 0);
-                                             if (shiftHeld || cmdA) {
-                                               scheduleSettle(NO, NSZeroPoint, 0.18);
-                                             }
-                                           }];
-
-    [app run];
+static void callJsFromTsfn(napi_env env, napi_value js_cb, void *context, void *data) {
+  (void)context;
+  char *jsonCStr = (char *)data;
+  if (!env || !js_cb || !jsonCStr) {
+    if (jsonCStr) free(jsonCStr);
+    return;
   }
-  return 0;
+  napi_value undefinedVal = NULL;
+  napi_value argStr = NULL;
+  napi_get_undefined(env, &undefinedVal);
+  napi_create_string_utf8(env, jsonCStr, NAPI_AUTO_LENGTH, &argStr);
+  napi_call_function(env, undefinedVal, js_cb, 1, &argStr, NULL);
+  free(jsonCStr);
 }
+
+static void stopWatchInternal(void) {
+  if (gSettleTimer) {
+    [gSettleTimer invalidate];
+    gSettleTimer = nil;
+  }
+  if (gDownMonitor) {
+    [NSEvent removeMonitor:gDownMonitor];
+    gDownMonitor = nil;
+  }
+  if (gDragMonitor) {
+    [NSEvent removeMonitor:gDragMonitor];
+    gDragMonitor = nil;
+  }
+  if (gUpMonitor) {
+    [NSEvent removeMonitor:gUpMonitor];
+    gUpMonitor = nil;
+  }
+  if (gKeyMonitor) {
+    [NSEvent removeMonitor:gKeyMonitor];
+    gKeyMonitor = nil;
+  }
+  if (gActivateObserver) {
+    [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:gActivateObserver];
+    gActivateObserver = nil;
+  }
+  if (gTsfn) {
+    napi_release_threadsafe_function(gTsfn, napi_tsfn_abort);
+    gTsfn = NULL;
+  }
+}
+
+static napi_value jsIsAxTrusted(napi_env env, napi_callback_info info) {
+  (void)info;
+  napi_value out = NULL;
+  napi_get_boolean(env, AXIsProcessTrusted(), &out);
+  return out;
+}
+
+static napi_value jsProbeSelection(napi_env env, napi_callback_info info) {
+  (void)info;
+  if (!AXIsProcessTrusted()) {
+    napi_value nullVal = NULL;
+    napi_get_null(env, &nullVal);
+    return nullVal;
+  }
+  NSString *selected = readFocusedSelectedText();
+  NSDictionary *payload = classifyTextOrUrl(selected);
+  if (!payload) {
+    napi_value nullVal = NULL;
+    napi_get_null(env, &nullVal);
+    return nullVal;
+  }
+  NSData *data = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+  if (!data) {
+    napi_value nullVal = NULL;
+    napi_get_null(env, &nullVal);
+    return nullVal;
+  }
+  NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+  napi_value strVal = NULL;
+  napi_create_string_utf8(env, [json UTF8String], NAPI_AUTO_LENGTH, &strVal);
+  return strVal;
+}
+
+static napi_value jsSimulateCopy(napi_env env, napi_callback_info info) {
+  (void)info;
+  if (!AXIsProcessTrusted()) {
+    napi_value falseVal = NULL;
+    napi_get_boolean(env, false, &falseVal);
+    return falseVal;
+  }
+  CGEventSourceRef src = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+  if (!src) {
+    napi_value falseVal = NULL;
+    napi_get_boolean(env, false, &falseVal);
+    return falseVal;
+  }
+  // Virtual key 0x08 is 'c' on US/ANSI keyboards.
+  CGEventRef down = CGEventCreateKeyboardEvent(src, (CGKeyCode)0x08, true);
+  CGEventRef up = CGEventCreateKeyboardEvent(src, (CGKeyCode)0x08, false);
+  if (down && up) {
+    CGEventSetFlags(down, kCGEventFlagMaskCommand);
+    CGEventSetFlags(up, kCGEventFlagMaskCommand);
+    CGEventPost(kCGHIDEventTap, down);
+    CGEventPost(kCGHIDEventTap, up);
+  }
+  if (down) CFRelease(down);
+  if (up) CFRelease(up);
+  CFRelease(src);
+
+  napi_value trueVal = NULL;
+  napi_get_boolean(env, true, &trueVal);
+  return trueVal;
+}
+
+static napi_value jsStartWatch(napi_env env, napi_callback_info info) {
+  size_t argc = 2;
+  napi_value args[2] = {NULL, NULL};
+  napi_get_cb_info(env, info, &argc, args, NULL, NULL);
+
+  stopWatchInternal();
+
+  if (argc >= 1) {
+    int32_t pidVal = -1;
+    if (napi_get_value_int32(env, args[0], &pidVal) == napi_ok) {
+      gIgnorePid = (pid_t)pidVal;
+    }
+  }
+  if (argc < 2) {
+    napi_value falseVal = NULL;
+    napi_get_boolean(env, false, &falseVal);
+    return falseVal;
+  }
+
+  napi_value workName = NULL;
+  napi_create_string_utf8(env, "ContextaAxWatch", NAPI_AUTO_LENGTH, &workName);
+  if (napi_create_threadsafe_function(env, args[1], NULL, workName, 0, 1, NULL, NULL, NULL,
+                                      callJsFromTsfn, &gTsfn) != napi_ok) {
+    napi_value falseVal = NULL;
+    napi_get_boolean(env, false, &falseVal);
+    return falseVal;
+  }
+
+  NSRunningApplication *frontNow = [[NSWorkspace sharedWorkspace] frontmostApplication];
+  if (frontNow) ensureAppAxEnabled(frontNow.processIdentifier);
+
+  gActivateObserver = [[[NSWorkspace sharedWorkspace] notificationCenter]
+      addObserverForName:NSWorkspaceDidActivateApplicationNotification
+                  object:nil
+                   queue:[NSOperationQueue mainQueue]
+              usingBlock:^(NSNotification *note) {
+                NSRunningApplication *app =
+                    note.userInfo[NSWorkspaceApplicationKey];
+                if (app) ensureAppAxEnabled(app.processIdentifier);
+              }];
+
+  gDownMonitor = [NSEvent
+      addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
+                                    handler:^(__unused NSEvent *ev) {
+                                      gMouseDownLoc = [NSEvent mouseLocation];
+                                      gMouseDownValid = YES;
+                                      gWasDragged = NO;
+                                      NSRunningApplication *front =
+                                          [[NSWorkspace sharedWorkspace] frontmostApplication];
+                                      if (front) ensureAppAxEnabled(front.processIdentifier);
+                                    }];
+
+  gDragMonitor = [NSEvent
+      addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDragged
+                                    handler:^(__unused NSEvent *ev) {
+                                      if (!gMouseDownValid) return;
+                                      NSPoint cur = [NSEvent mouseLocation];
+                                      CGFloat dx = cur.x - gMouseDownLoc.x;
+                                      CGFloat dy = cur.y - gMouseDownLoc.y;
+                                      if (hypot(dx, dy) >= 8.0) {
+                                        gWasDragged = YES;
+                                      }
+                                    }];
+
+  gUpMonitor = [NSEvent
+      addGlobalMonitorForEventsMatchingMask:NSEventMaskLeftMouseUp
+                                    handler:^(NSEvent *ev) {
+                                      NSPoint loc = [NSEvent mouseLocation];
+                                      BOOL isMultiClick = ev.clickCount >= 2;
+                                      BOOL inspectTarget = (!gWasDragged && !isMultiClick);
+                                      gMouseDownValid = NO;
+                                      scheduleSettle(inspectTarget, loc, 0.16);
+                                    }];
+
+  gKeyMonitor = [NSEvent
+      addGlobalMonitorForEventsMatchingMask:NSEventMaskKeyUp
+                                    handler:^(NSEvent *ev) {
+                                      NSEventModifierFlags flags = ev.modifierFlags;
+                                      BOOL shiftHeld = (flags & NSEventModifierFlagShift) != 0;
+                                      BOOL cmdA =
+                                          ((flags & NSEventModifierFlagCommand) != 0) &&
+                                          (ev.keyCode == 0);
+                                      if (shiftHeld || cmdA) {
+                                        scheduleSettle(NO, NSZeroPoint, 0.18);
+                                      }
+                                    }];
+
+  napi_value trueVal = NULL;
+  napi_get_boolean(env, true, &trueVal);
+  return trueVal;
+}
+
+static napi_value jsStopWatch(napi_env env, napi_callback_info info) {
+  (void)info;
+  stopWatchInternal();
+  napi_value undef = NULL;
+  napi_get_undefined(env, &undef);
+  return undef;
+}
+
+static napi_value initModule(napi_env env, napi_value exports) {
+  napi_property_descriptor props[] = {
+      {"isAxTrusted", NULL, jsIsAxTrusted, NULL, NULL, NULL, napi_default_method, NULL},
+      {"probeSelection", NULL, jsProbeSelection, NULL, NULL, NULL, napi_default_method, NULL},
+      {"simulateCopy", NULL, jsSimulateCopy, NULL, NULL, NULL, napi_default_method, NULL},
+      {"startWatch", NULL, jsStartWatch, NULL, NULL, NULL, napi_default_method, NULL},
+      {"stopWatch", NULL, jsStopWatch, NULL, NULL, NULL, napi_default_method, NULL},
+  };
+  napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);
+  return exports;
+}
+
+NAPI_MODULE(contexta_native, initModule)
