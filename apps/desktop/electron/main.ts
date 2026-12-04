@@ -11,7 +11,8 @@ import {
   shell,
   systemPreferences,
 } from "electron";
-import { execFile } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createContextaTrayIcon } from "./trayIcon";
@@ -56,6 +57,10 @@ let pendingCropSnapshot: CropSnapshotPayload | null = null;
 let pendingAuthToken: string | null = null;
 let lastClipboardImageSig = "";
 let dismissedClipboardSig = "";
+let lastClipboardText = "";
+let suppressClipboardUntil = 0;
+let autoDetectEnabled = false;
+let watcherProcess: ChildProcess | null = null;
 let clipboardPollTimer: NodeJS.Timeout | null = null;
 
 function getRendererEntryUrl(hashPath?: string): string | null {
@@ -124,7 +129,7 @@ function getPermissionStatus(): PermissionStatus {
 
 function createMainWindow(): BrowserWindow {
   const primaryWorkArea = screen.getPrimaryDisplay().workArea;
-  const initialWidth = 530;
+  const initialWidth = 580;
   const initialHeight = 76;
   const x = Math.round(primaryWorkArea.x + (primaryWorkArea.width - initialWidth) / 2);
   const y = Math.round(primaryWorkArea.y + 28);
@@ -140,6 +145,7 @@ function createMainWindow(): BrowserWindow {
     resizable: false,
     hasShadow: false,
     skipTaskbar: true,
+    focusable: process.platform !== "darwin",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -200,14 +206,19 @@ function openWorkspaceWindow(tab: "history" | "studio" = "history"): BrowserWind
   return win;
 }
 
-function showFloatingPill() {
+function showFloatingPill(focus = false) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = createMainWindow();
     return;
   }
   if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
+  if (focus) {
+    mainWindow.setFocusable(true);
+    mainWindow.show();
+    mainWindow.focus();
+  } else {
+    mainWindow.showInactive();
+  }
 }
 
 function toggleFloatingPill() {
@@ -481,13 +492,280 @@ async function simulateCopyKeystroke(): Promise<void> {
   throw new Error("Simulated copy is not supported on this platform.");
 }
 
+function resolveWatcherBinary(): string | null {
+  if (process.platform !== "darwin") return null;
+  const candidates = [
+    path.join(__dirname, "../resources/contexta-watcher"),
+    path.join(process.resourcesPath, "resources", "contexta-watcher"),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function getClipboardImageSignature(img: Electron.NativeImage): string {
+  if (img.isEmpty()) return "";
+  const size = img.getSize();
+  const png = img.toPNG();
+  return `${size.width}x${size.height}:${png.length}:${png.subarray(0, 24).toString("hex")}`;
+}
+
+function syncClipboardBaselines() {
+  lastClipboardText = clipboard.readText();
+  const img = clipboard.readImage();
+  const sig = getClipboardImageSignature(img);
+  lastClipboardImageSig = sig;
+  dismissedClipboardSig = sig;
+}
+
+function emitNativeImageCapture(img: Electron.NativeImage) {
+  if (img.isEmpty()) return;
+  let working = img;
+  const originalSize = working.getSize();
+  if (originalSize.width > 1440) {
+    working = working.resize({ width: 1440 });
+  }
+  const finalSize = working.getSize();
+  const jpeg = working.toJPEG(84);
+  const imageBase64 = jpeg.toString("base64");
+  const previewDataUrl = `data:image/jpeg;base64,${imageBase64}`;
+
+  showFloatingPill(false);
+  mainWindow?.webContents.send("contexta:capture-result", {
+    mode: "region",
+    imageBase64,
+    previewDataUrl,
+    width: finalSize.width,
+    height: finalSize.height,
+    bytes: jpeg.length,
+  });
+}
+
+async function captureRegionRect(x: number, y: number, width: number, height: number): Promise<void> {
+  const perms = getPermissionStatus();
+  if (process.platform === "darwin" && perms.screen !== "granted") {
+    showFloatingPill(true);
+    mainWindow?.webContents.send("contexta:capture-error", {
+      code: "SCREEN_PERMISSION_REQUIRED",
+      message: "Screen Recording permission is required to auto-capture clicked images.",
+    });
+    return;
+  }
+
+  const targetDisplay = screen.getDisplayNearestPoint({
+    x: Math.round(x),
+    y: Math.round(y),
+  });
+  const scaleFactor = targetDisplay.scaleFactor || 1;
+  const thumbWidth = Math.round(targetDisplay.size.width * scaleFactor);
+  const thumbHeight = Math.round(targetDisplay.size.height * scaleFactor);
+
+  const bounds = mainWindow?.getBounds();
+  const overlapsPill =
+    Boolean(bounds) &&
+    Boolean(mainWindow?.isVisible()) &&
+    bounds!.x < x + width &&
+    bounds!.x + bounds!.width > x &&
+    bounds!.y < y + height &&
+    bounds!.y + bounds!.height > y;
+
+  if (overlapsPill && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.hide();
+    await sleep(90);
+  }
+
+  try {
+    const sources = await desktopCapturer.getSources({
+      types: ["screen"],
+      thumbnailSize: { width: thumbWidth, height: thumbHeight },
+    });
+    const matched =
+      sources.find((s) => s.display_id === String(targetDisplay.id)) ?? sources[0];
+    if (!matched) return;
+
+    const thumbSize = matched.thumbnail.getSize();
+    const localX = Math.max(0, Math.round((x - targetDisplay.bounds.x) * scaleFactor));
+    const localY = Math.max(0, Math.round((y - targetDisplay.bounds.y) * scaleFactor));
+    const cropW = Math.min(thumbSize.width - localX, Math.round(width * scaleFactor));
+    const cropH = Math.min(thumbSize.height - localY, Math.round(height * scaleFactor));
+
+    if (cropW < 16 || cropH < 16) return;
+    const cropped = matched.thumbnail.crop({
+      x: localX,
+      y: localY,
+      width: cropW,
+      height: cropH,
+    });
+    emitNativeImageCapture(cropped);
+  } finally {
+    if (overlapsPill && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.showInactive();
+    }
+  }
+}
+
+async function probeSelectionViaHelper(): Promise<
+  { kind: "url"; url: string } | { kind: "text"; content: string } | null
+> {
+  const bin = resolveWatcherBinary();
+  if (!bin) return null;
+  if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
+    return null;
+  }
+
+  try {
+    const { stdout } = await execFileAsync(
+      bin,
+      ["--probe", "--ignore-pid", String(process.pid)],
+      { timeout: 1200 }
+    );
+    const parsed = JSON.parse(stdout.trim()) as {
+      ok?: boolean;
+      type?: "url" | "text";
+      url?: string;
+      content?: string;
+    };
+    if (!parsed.ok) return null;
+    if (parsed.type === "url" && parsed.url) {
+      return { kind: "url", url: parsed.url };
+    }
+    if (parsed.type === "text" && parsed.content) {
+      return { kind: "text", content: parsed.content };
+    }
+  } catch {
+    // Fall back to Cmd+C probe below.
+  }
+  return null;
+}
+
+function stopAutoWatcher() {
+  if (watcherProcess) {
+    try {
+      watcherProcess.kill();
+    } catch {
+      // Ignore already exited child.
+    }
+    watcherProcess = null;
+  }
+}
+
+function startAutoWatcher() {
+  stopAutoWatcher();
+  const bin = resolveWatcherBinary();
+  if (!bin) return;
+  if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
+    return;
+  }
+
+  const child = spawn(bin, ["--watch", "--ignore-pid", String(process.pid)], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  watcherProcess = child;
+
+  let buffer = "";
+  child.stdout?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk: string) => {
+    buffer += chunk;
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const trimmedLine = line.trim();
+      if (!trimmedLine) continue;
+      try {
+        const msg = JSON.parse(trimmedLine) as {
+          type?: string;
+          content?: string;
+          url?: string;
+          x?: number;
+          y?: number;
+          width?: number;
+          height?: number;
+        };
+        if (!autoDetectEnabled) continue;
+
+        if (msg.type === "url" && msg.url) {
+          showFloatingPill(false);
+          mainWindow?.webContents.send("contexta:capture-result", {
+            mode: "url",
+            url: msg.url,
+          });
+        } else if (msg.type === "text" && msg.content) {
+          showFloatingPill(false);
+          mainWindow?.webContents.send("contexta:capture-result", {
+            mode: "text",
+            content: msg.content,
+          });
+        } else if (
+          msg.type === "image" &&
+          typeof msg.x === "number" &&
+          typeof msg.y === "number" &&
+          typeof msg.width === "number" &&
+          typeof msg.height === "number"
+        ) {
+          void captureRegionRect(msg.x, msg.y, msg.width, msg.height);
+        }
+      } catch {
+        // Ignore malformed stdout line.
+      }
+    }
+  });
+
+  child.on("exit", () => {
+    if (watcherProcess === child) {
+      watcherProcess = null;
+    }
+  });
+}
+
+function setAutoDetectMode(enabled: boolean) {
+  autoDetectEnabled = enabled;
+  if (enabled) {
+    syncClipboardBaselines();
+    startAutoWatcher();
+  } else {
+    stopAutoWatcher();
+  }
+  const axTrusted =
+    process.platform === "darwin"
+      ? systemPreferences.isTrustedAccessibilityClient(false)
+      : true;
+  mainWindow?.webContents.send("contexta:auto-detect-status", {
+    enabled: autoDetectEnabled,
+    axTrusted,
+  });
+  return {
+    enabled: autoDetectEnabled,
+    axTrusted,
+    clipboardFallback: !axTrusted || process.platform !== "darwin",
+  };
+}
+
 async function performSmartCapture(fromPillClick = false): Promise<{
   status: "captured" | "region_started" | "accessibility_required" | "error";
   fallbackClipboardText?: string;
   message?: string;
 }> {
-  if (fromPillClick && mainWindow && !mainWindow.isDestroyed()) {
+  const probed = await probeSelectionViaHelper();
+  if (probed) {
+    showFloatingPill(false);
+    if (probed.kind === "url") {
+      mainWindow?.webContents.send("contexta:capture-result", {
+        mode: "url",
+        url: probed.url,
+      });
+    } else {
+      mainWindow?.webContents.send("contexta:capture-result", {
+        mode: "text",
+        content: probed.content,
+      });
+    }
+    return { status: "captured" };
+  }
+
+  if (fromPillClick && mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
     if (process.platform === "darwin") {
+      mainWindow.setFocusable(false);
       app.hide();
     } else {
       mainWindow.blur();
@@ -496,9 +774,10 @@ async function performSmartCapture(fromPillClick = false): Promise<{
   }
 
   const previousText = clipboard.readText();
+  const previousImgSig = getClipboardImageSignature(clipboard.readImage());
 
   if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
-    showFloatingPill();
+    showFloatingPill(true);
     mainWindow?.webContents.send("contexta:smart-capture-fallback", {
       reason: "ACCESSIBILITY_REQUIRED",
       fallbackClipboardText: previousText,
@@ -509,17 +788,21 @@ async function performSmartCapture(fromPillClick = false): Promise<{
     };
   }
 
+  suppressClipboardUntil = Date.now() + 2000;
   clipboard.writeText(CLIPBOARD_PROBE_SENTINEL);
 
   try {
     await simulateCopyKeystroke();
-    await sleep(140);
+    await sleep(150);
     const copied = clipboard.readText();
+    const copiedImg = clipboard.readImage();
+    const copiedImgSig = getClipboardImageSignature(copiedImg);
     clipboard.writeText(previousText);
+    lastClipboardText = previousText;
 
     if (copied && copied !== CLIPBOARD_PROBE_SENTINEL && copied.trim().length > 0) {
       const trimmed = copied.trim();
-      showFloatingPill();
+      showFloatingPill(false);
       if (/^https?:\/\/\S+$/i.test(trimmed)) {
         mainWindow?.webContents.send("contexta:capture-result", {
           mode: "url",
@@ -534,11 +817,19 @@ async function performSmartCapture(fromPillClick = false): Promise<{
       return { status: "captured" };
     }
 
+    if (copiedImgSig && copiedImgSig !== previousImgSig && !copiedImg.isEmpty()) {
+      lastClipboardImageSig = copiedImgSig;
+      dismissedClipboardSig = copiedImgSig;
+      emitNativeImageCapture(copiedImg);
+      return { status: "captured" };
+    }
+
     await openRegionCropper();
     return { status: "region_started" };
   } catch (err) {
     clipboard.writeText(previousText);
-    showFloatingPill();
+    lastClipboardText = previousText;
+    showFloatingPill(true);
     const message = err instanceof Error ? err.message : "Auto-copy failed.";
     mainWindow?.webContents.send("contexta:smart-capture-fallback", {
       reason: "COPY_FAILED",
@@ -553,8 +844,10 @@ async function performSmartCapture(fromPillClick = false): Promise<{
   }
 }
 
-function checkClipboardImage() {
+function checkClipboardUpdates() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (Date.now() < suppressClipboardUntil) return;
+
   const img = clipboard.readImage();
   if (img.isEmpty()) {
     if (lastClipboardImageSig !== "") {
@@ -562,22 +855,52 @@ function checkClipboardImage() {
       dismissedClipboardSig = "";
       mainWindow.webContents.send("contexta:clipboard-image", { available: false });
     }
+  } else {
+    const size = img.getSize();
+    const sig = getClipboardImageSignature(img);
+    if (sig !== lastClipboardImageSig) {
+      lastClipboardImageSig = sig;
+      if (sig !== dismissedClipboardSig) {
+        if (autoDetectEnabled) {
+          dismissedClipboardSig = sig;
+          emitNativeImageCapture(img);
+          return;
+        }
+        mainWindow.webContents.send("contexta:clipboard-image", {
+          available: true,
+          width: size.width,
+          height: size.height,
+        });
+      }
+    }
+  }
+
+  if (!autoDetectEnabled) return;
+
+  const rawText = clipboard.readText();
+  if (
+    !rawText ||
+    rawText === CLIPBOARD_PROBE_SENTINEL ||
+    rawText === lastClipboardText
+  ) {
     return;
   }
 
-  const size = img.getSize();
-  const png = img.toPNG();
-  const sig = `${size.width}x${size.height}:${png.length}:${png.subarray(0, 24).toString("hex")}`;
+  lastClipboardText = rawText;
+  const trimmed = rawText.trim();
+  if (trimmed.length < 2 || trimmed.length > 12000) return;
 
-  if (sig !== lastClipboardImageSig) {
-    lastClipboardImageSig = sig;
-    if (sig !== dismissedClipboardSig) {
-      mainWindow.webContents.send("contexta:clipboard-image", {
-        available: true,
-        width: size.width,
-        height: size.height,
-      });
-    }
+  showFloatingPill(false);
+  if (/^https?:\/\/\S+$/i.test(trimmed)) {
+    mainWindow.webContents.send("contexta:capture-result", {
+      mode: "url",
+      url: trimmed,
+    });
+  } else {
+    mainWindow.webContents.send("contexta:capture-result", {
+      mode: "text",
+      content: trimmed,
+    });
   }
 }
 
@@ -652,14 +975,24 @@ app.whenReady().then(() => {
     void performSmartCapture(false);
   });
 
-  clipboardPollTimer = setInterval(checkClipboardImage, 1500);
+  clipboardPollTimer = setInterval(checkClipboardUpdates, 750);
 
   ipcMain.handle("contexta:get-app-info", () => ({
     shellVersion: NATIVE_SHELL_VERSION,
     uiSource,
   }));
 
-  ipcMain.handle("contexta:get-permissions", () => getPermissionStatus());
+  ipcMain.handle("contexta:get-permissions", () => {
+    const perms = getPermissionStatus();
+    if (autoDetectEnabled && perms.accessibility && !watcherProcess) {
+      startAutoWatcher();
+    }
+    mainWindow?.webContents.send("contexta:auto-detect-status", {
+      enabled: autoDetectEnabled,
+      axTrusted: perms.accessibility,
+    });
+    return perms;
+  });
 
   ipcMain.handle("contexta:consume-pending-auth-token", () => {
     const token = pendingAuthToken;
@@ -669,6 +1002,10 @@ app.whenReady().then(() => {
 
   ipcMain.handle("contexta:open-permission-settings", (_event, target: "screen" | "accessibility") => {
     if (process.platform === "darwin") {
+      if (target === "accessibility") {
+        // Trigger macOS TCC registration prompt so Contexta appears in the Accessibility list.
+        systemPreferences.isTrustedAccessibilityClient(true);
+      }
       const url =
         target === "accessibility"
           ? "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
@@ -676,6 +1013,23 @@ app.whenReady().then(() => {
       void shell.openExternal(url);
     }
   });
+
+  ipcMain.handle("contexta:set-pill-focusable", (_event, focusable: boolean) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (process.platform === "darwin") {
+      mainWindow.setFocusable(Boolean(focusable));
+      if (focusable) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    }
+  });
+
+  ipcMain.handle("contexta:set-auto-detect", (_event, enabled: boolean) => {
+    return setAutoDetectMode(Boolean(enabled));
+  });
+
+  ipcMain.handle("contexta:get-auto-detect", () => autoDetectEnabled);
 
   ipcMain.handle("contexta:resize-window", (_event, width: number, height: number) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -767,6 +1121,8 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle("contexta:copy-text", (_event, text: string) => {
+    suppressClipboardUntil = Date.now() + 1800;
+    lastClipboardText = text;
     clipboard.writeText(text);
   });
 
@@ -804,6 +1160,7 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  stopAutoWatcher();
   if (clipboardPollTimer) {
     clearInterval(clipboardPollTimer);
     clipboardPollTimer = null;

@@ -10,6 +10,7 @@
     "dev:electron": "tsc -p tsconfig.electron.json && wait-on http://localhost:5173 && ELECTRON_START_URL=http://localhost:5173 electron .",
     "dev": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
     "build:electron": "tsc -p tsconfig.electron.json",
+    "build:native": "mkdir -p resources && clang -O2 -Wall -Wextra -Werror -fobjc-arc -arch arm64 -arch x86_64 -framework Cocoa -framework ApplicationServices native/ContextaWatcher.m -o resources/contexta-watcher && chmod +x resources/contexta-watcher",
     "build:renderer": "vite build",
     "build": "npm run build:electron && npm run build:renderer",
     "dist:mac": "electron-builder --mac dmg",
@@ -28,6 +29,12 @@
       "dist/**/*",
       "dist-electron/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": "resources"
+      }
     ],
     "protocols": [
       {

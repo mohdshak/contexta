@@ -59,6 +59,17 @@ contextBridge.exposeInMainWorld("contexta", {
   resizeWindow: (width: number, height: number): Promise<void> =>
     ipcRenderer.invoke("contexta:resize-window", width, height),
 
+  setPillFocusable: (focusable: boolean): Promise<void> =>
+    ipcRenderer.invoke("contexta:set-pill-focusable", focusable),
+
+  setAutoDetect: (
+    enabled: boolean
+  ): Promise<{ enabled: boolean; axTrusted: boolean; clipboardFallback: boolean }> =>
+    ipcRenderer.invoke("contexta:set-auto-detect", enabled),
+
+  getAutoDetect: (): Promise<boolean> =>
+    ipcRenderer.invoke("contexta:get-auto-detect"),
+
   smartCapture: (fromPillClick = true) =>
     ipcRenderer.invoke("contexta:smart-capture", fromPillClick),
 
@@ -138,5 +149,8 @@ contextBridge.exposeInMainWorld("contexta", {
 
   onCheckoutStatus: (cb: (status: "success" | "cancelled") => void) =>
     subscribe("contexta:checkout-status", cb),
+
+  onAutoDetectStatus: (cb: (payload: { enabled: boolean; axTrusted: boolean }) => void) =>
+    subscribe("contexta:auto-detect-status", cb),
 });
 

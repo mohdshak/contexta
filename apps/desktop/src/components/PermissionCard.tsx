@@ -68,12 +68,12 @@ export function PermissionCard({ permissions, onRecheck, onClose }: PermissionCa
               ) : (
                 <span className="h-2 w-2 rounded-full bg-amber-400" />
               )}
-              Accessibility (Auto-Copy)
+              Accessibility (Auto-Detect)
             </div>
             <p className="text-[11px] text-slate-400">
               {accessibilityGranted
-                ? "Enabled — highlighted text captures automatically."
-                : "Optional: enables automatic Cmd+C on selected text."}
+                ? "Enabled — detects highlighted text, URLs, and clicked images automatically."
+                : "Enable once so Contexta auto-detects text selections, links, and clicked images."}
             </p>
           </div>
           {!accessibilityGranted && (

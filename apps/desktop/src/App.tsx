@@ -10,6 +10,7 @@ import {
   LogIn,
   LogOut,
   Maximize2,
+  MousePointerClick,
   ShieldAlert,
   Sliders,
   Sparkles,
@@ -101,6 +102,8 @@ function FloatingAssistant() {
   const [persona, setPersona] = useState<PersonaId>("strategist");
   const [pinned, setPinned] = useState(false);
   const [busyMode, setBusyMode] = useState<string | null>(null);
+  const [autoDetect, setAutoDetect] = useState(false);
+  const [autoNotice, setAutoNotice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const personaRef = useRef<PersonaId>(persona);
@@ -243,13 +246,87 @@ function FloatingAssistant() {
       setClipboardImg(evt);
     });
 
+    const unsubAutoStatus = window.contexta.onAutoDetectStatus?.((status) => {
+      setAutoDetect(status.enabled);
+    });
+
+    void window.contexta.getAutoDetect?.().then((enabled) => {
+      setAutoDetect(Boolean(enabled));
+    });
+
     return () => {
       unsubCapture();
       unsubError();
       unsubFallback();
       unsubClipboardImg();
+      unsubAutoStatus?.();
     };
   }, [refreshPermissions, startCaptureAnalysis]);
+
+  // Fallback clipboard Auto-Detect ONLY when running inside an older v0.1.0 shell without native watcher IPC
+  useEffect(() => {
+    if (!autoDetect || typeof window.contexta.setAutoDetect === "function") return;
+    let baselineText = "";
+    let baselineImg = "";
+    let initialized = false;
+
+    const timer = setInterval(async () => {
+      try {
+        const text = await window.contexta.readClipboardText();
+        const img = await window.contexta.readClipboardImage();
+        const imgSig = img ? `${img.width}x${img.height}:${img.dataUrl.slice(0, 64)}` : "";
+
+        if (!initialized) {
+          baselineText = text;
+          baselineImg = imgSig;
+          initialized = true;
+          return;
+        }
+
+        if (img && imgSig && imgSig !== baselineImg) {
+          baselineImg = imgSig;
+          const compressed = await compressImageDataUrl(img.dataUrl, {
+            maxWidth: 1440,
+            quality: 0.75,
+          });
+          await window.contexta.dismissClipboardImage();
+          startCaptureAnalysis({
+            mode: "region",
+            imageBase64: compressed.imageBase64,
+            previewDataUrl: compressed.dataUrl,
+            width: compressed.width,
+            height: compressed.height,
+            bytes: compressed.bytes,
+          });
+          return;
+        }
+
+        const trimmed = text.trim();
+        if (text !== baselineText && trimmed.length >= 2 && trimmed.length <= 12000) {
+          baselineText = text;
+          if (/^https?:\/\/\S+$/i.test(trimmed)) {
+            startCaptureAnalysis({ mode: "url", url: trimmed });
+          } else {
+            startCaptureAnalysis({ mode: "text", content: trimmed });
+          }
+        }
+      } catch {
+        // Ignore transient clipboard read errors.
+      }
+    }, 850);
+
+    return () => clearInterval(timer);
+  }, [autoDetect, startCaptureAnalysis]);
+
+  // Toggle floating pill focusability only when keyboard input panels are open (and reset when cards close)
+  useEffect(() => {
+    const needsKeyboard = showQuickInput || showAccountPanel || showPermissions;
+    if (needsKeyboard) {
+      void window.contexta.setPillFocusable?.(true);
+    } else if (!capture) {
+      void window.contexta.setPillFocusable?.(false);
+    }
+  }, [capture, showQuickInput, showAccountPanel, showPermissions]);
 
   // Keep the frameless Electron window sized to the exact rendered content height.
   useEffect(() => {
@@ -258,7 +335,7 @@ function FloatingAssistant() {
 
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const targetWidth = 530;
+      const targetWidth = 580;
       const targetHeight = Math.max(58, Math.ceil(rect.height) + 4);
       void window.contexta.resizeWindow(targetWidth, targetHeight);
     };
@@ -267,7 +344,15 @@ function FloatingAssistant() {
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [capture, showPermissions, showAccountPanel, showQuickInput, clipboardImg.available, errorBanner]);
+  }, [
+    capture,
+    showPermissions,
+    showAccountPanel,
+    showQuickInput,
+    clipboardImg.available,
+    errorBanner,
+    autoNotice,
+  ]);
 
   function openDesktopSignIn() {
     setCapture(null);
@@ -292,12 +377,41 @@ function FloatingAssistant() {
 
   async function handleSmartCapture() {
     setErrorBanner(null);
+    setAutoNotice(null);
     setBusyMode("smart");
     try {
       await window.contexta.smartCapture(true);
     } finally {
       setBusyMode(null);
     }
+  }
+
+  async function handleToggleAutoDetect() {
+    setErrorBanner(null);
+    const next = !autoDetect;
+    if (typeof window.contexta.setAutoDetect === "function") {
+      const res = await window.contexta.setAutoDetect(next);
+      setAutoDetect(res.enabled);
+      if (res.enabled) {
+        if (!res.axTrusted && permissions?.platform === "darwin") {
+          setAutoNotice(
+            "Clipboard auto-detect active. Grant Accessibility to also auto-detect clicks & text selection."
+          );
+        } else {
+          setAutoNotice("Auto-Detect ON — select text/URL or click an image anywhere.");
+        }
+      } else {
+        setAutoNotice(null);
+      }
+      return;
+    }
+
+    setAutoDetect(next);
+    setAutoNotice(
+      next
+        ? "Auto-Detect (Clipboard) ON — update Contexta app to enable click/selection detection."
+        : null
+    );
   }
 
   async function handleRegionCrop() {
@@ -470,6 +584,27 @@ function FloatingAssistant() {
 
         <button
           type="button"
+          onClick={() => void handleToggleAutoDetect()}
+          className={`no-drag inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium border transition ${
+            autoDetect
+              ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.28)]"
+              : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+          }`}
+          title={
+            autoDetect
+              ? "Auto-Detect ON: selecting text/URL or clicking images analyzes automatically (click to pause)"
+              : "Enable Auto-Detect for text/URL selections & clicked images"
+          }
+        >
+          <MousePointerClick className="h-3 w-3" />
+          <span>Auto</span>
+          {autoDetect && (
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={() => {
             setCapture(null);
             setShowPermissions(false);
@@ -605,6 +740,30 @@ function FloatingAssistant() {
         </div>
       )}
 
+      {/* Auto-Detect Notice Chip */}
+      {autoNotice && !capture && !showPermissions && !showAccountPanel && !showQuickInput && (
+        <div className="no-drag flex items-center gap-2 rounded-full border border-emerald-400/30 bg-slate-950/90 backdrop-blur-xl px-3 py-1 text-[11px] text-emerald-200 shadow-lg">
+          <span className="truncate max-w-[430px]">{autoNotice}</span>
+          {permissions?.platform === "darwin" && !permissions.accessibility && (
+            <button
+              type="button"
+              onClick={() => setShowPermissions(true)}
+              className="shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-200 hover:bg-amber-500/30 transition"
+            >
+              Grant Access
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setAutoNotice(null)}
+            className="text-slate-400 hover:text-white transition"
+            aria-label="Dismiss auto-detect status"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
+
       {/* Error Banner */}
       {errorBanner && !capture && !showPermissions && !showAccountPanel && (
         <div className="no-drag rounded-xl border border-rose-500/40 bg-slate-950/90 px-3 py-1.5 text-[11px] text-rose-300 shadow-lg">
@@ -734,30 +893,35 @@ function FloatingAssistant() {
 
       {/* Expandable Glassmorphic AI Card */}
       {capture && !showPermissions && (
-        <AiCard
-          capture={capture}
-          analysis={analysis}
-          analyzing={analyzing}
-          analyzeError={analyzeError}
-          messages={messages}
-          sendingChat={sendingChat}
-          chatError={chatError}
-          persona={persona}
-          userPlan={userPlan}
-          autoSuggest={settings?.autoSuggest ?? true}
-          pinned={pinned}
-          onChangePersona={handleChangePersona}
-          onTogglePin={() => void handleTogglePin()}
-          onSendQuestion={(q) => void handleSendQuestion(q)}
-          onSignIn={openDesktopSignIn}
-          onUpgrade={() => void handleUpgradeToPro()}
-          onCaptureRegionFallback={() => {
-            setCapture(null);
-            void handleRegionCrop();
-          }}
-          onRetryAnalyze={() => void runAnalysis(capture, persona)}
-          onClose={() => setCapture(null)}
-        />
+        <div
+          className="w-full"
+          onMouseDownCapture={() => void window.contexta.setPillFocusable?.(true)}
+        >
+          <AiCard
+            capture={capture}
+            analysis={analysis}
+            analyzing={analyzing}
+            analyzeError={analyzeError}
+            messages={messages}
+            sendingChat={sendingChat}
+            chatError={chatError}
+            persona={persona}
+            userPlan={userPlan}
+            autoSuggest={settings?.autoSuggest ?? true}
+            pinned={pinned}
+            onChangePersona={handleChangePersona}
+            onTogglePin={() => void handleTogglePin()}
+            onSendQuestion={(q) => void handleSendQuestion(q)}
+            onSignIn={openDesktopSignIn}
+            onUpgrade={() => void handleUpgradeToPro()}
+            onCaptureRegionFallback={() => {
+              setCapture(null);
+              void handleRegionCrop();
+            }}
+            onRetryAnalyze={() => void runAnalysis(capture, persona)}
+            onClose={() => setCapture(null)}
+          />
+        </div>
       )}
     </div>
   );

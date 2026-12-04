@@ -70,6 +70,11 @@ export interface ContextaDesktopAPI {
   consumePendingAuthToken: () => Promise<string | null>;
   openPermissionSettings: (target: "screen" | "accessibility") => Promise<void>;
   resizeWindow: (width: number, height: number) => Promise<void>;
+  setPillFocusable?: (focusable: boolean) => Promise<void>;
+  setAutoDetect?: (
+    enabled: boolean
+  ) => Promise<{ enabled: boolean; axTrusted: boolean; clipboardFallback: boolean }>;
+  getAutoDetect?: () => Promise<boolean>;
   smartCapture: (fromPillClick?: boolean) => Promise<{
     status: "captured" | "region_started" | "accessibility_required" | "error";
     fallbackClipboardText?: string;
@@ -108,6 +113,7 @@ export interface ContextaDesktopAPI {
   onAuthToken: (cb: (customToken: string) => void) => () => void;
   onWorkspaceTab: (cb: (tab: "history" | "studio") => void) => () => void;
   onCheckoutStatus: (cb: (status: "success" | "cancelled") => void) => () => void;
+  onAutoDetectStatus?: (cb: (payload: { enabled: boolean; axTrusted: boolean }) => void) => () => void;
 }
 
 declare global {
