@@ -1,4 +1,6 @@
 import {
+  Menu,
+  Tray,
   app,
   BrowserWindow,
   clipboard,
@@ -12,12 +14,16 @@ import {
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
+import { createContextaTrayIcon } from "./trayIcon";
 
 const execFileAsync = promisify(execFile);
 
+const NATIVE_SHELL_VERSION = "0.1.0";
 const PROTOCOL_SCHEME = "contexta";
 const GLOBAL_HOTKEY = "CommandOrControl+Shift+Space";
 const CLIPBOARD_PROBE_SENTINEL = "__CONTEXTA_CLIPBOARD_PROBE__";
+const REMOTE_UI_URL =
+  process.env.CONTEXTA_UI_URL || "https://contexta-jet.vercel.app/desktop/index.html";
 
 type PermissionStatus = {
   platform: NodeJS.Platform;
@@ -42,6 +48,10 @@ type RegionSubmitPayload = {
 let mainWindow: BrowserWindow | null = null;
 let workspaceWindow: BrowserWindow | null = null;
 let cropWindow: BrowserWindow | null = null;
+let checkoutWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let uiSource: "remote" | "local" = "local";
+
 let pendingCropSnapshot: CropSnapshotPayload | null = null;
 let pendingAuthToken: string | null = null;
 let lastClipboardImageSig = "";
@@ -54,14 +64,36 @@ function getRendererEntryUrl(hashPath?: string): string | null {
   return hashPath ? `${startUrl}#${hashPath}` : startUrl;
 }
 
-function loadRenderer(win: BrowserWindow, hashPath?: string) {
+function loadLocalRenderer(win: BrowserWindow, hashPath?: string) {
+  uiSource = "local";
+  const indexPath = path.join(__dirname, "../dist/index.html");
+  void win.loadFile(indexPath, hashPath ? { hash: hashPath } : undefined);
+}
+
+function loadRenderer(win: BrowserWindow, hashPath?: string, preferLocal = false) {
   const devUrl = getRendererEntryUrl(hashPath);
   if (devUrl) {
+    uiSource = "local";
     void win.loadURL(devUrl);
     return;
   }
-  const indexPath = path.join(__dirname, "../dist/index.html");
-  void win.loadFile(indexPath, hashPath ? { hash: hashPath } : undefined);
+
+  if (preferLocal) {
+    loadLocalRenderer(win, hashPath);
+    return;
+  }
+
+  // Option B: Load latest Desktop UI from Vercel with automatic fallback to local dist/.
+  let fellBack = false;
+  win.webContents.once("did-fail-load", (_event, errorCode) => {
+    if (fellBack || errorCode === -3 || win.isDestroyed()) return;
+    fellBack = true;
+    loadLocalRenderer(win, hashPath);
+  });
+
+  uiSource = "remote";
+  const remoteTarget = hashPath ? `${REMOTE_UI_URL}#${hashPath}` : REMOTE_UI_URL;
+  void win.loadURL(remoteTarget);
 }
 
 function getPermissionStatus(): PermissionStatus {
@@ -168,6 +200,149 @@ function openWorkspaceWindow(tab: "history" | "studio" = "history"): BrowserWind
   return win;
 }
 
+function showFloatingPill() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function toggleFloatingPill() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = createMainWindow();
+    return;
+  }
+  if (mainWindow.isVisible()) {
+    mainWindow.hide();
+  } else {
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
+function setupTray() {
+  if (tray) return;
+  tray = new Tray(createContextaTrayIcon());
+  tray.setToolTip("Contexta — Desktop AI Assistant");
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: "Show / Hide Floating Pill",
+      click: () => toggleFloatingPill(),
+    },
+    {
+      label: "Open Workspace (History & Studio)",
+      click: () => openWorkspaceWindow("history"),
+    },
+    { type: "separator" },
+    {
+      label: "Quit Contexta",
+      accelerator: "CommandOrControl+Q",
+      click: () => app.quit(),
+    },
+  ]);
+
+  tray.setContextMenu(contextMenu);
+  tray.on("double-click", () => showFloatingPill());
+}
+
+function openStripeCheckoutModal(
+  checkoutUrl: string
+): Promise<{ status: "success" | "cancelled" | "closed" }> {
+  return new Promise((resolve) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(checkoutUrl);
+    } catch {
+      resolve({ status: "closed" });
+      return;
+    }
+
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      resolve({ status: "closed" });
+      return;
+    }
+
+    if (checkoutWindow && !checkoutWindow.isDestroyed()) {
+      checkoutWindow.close();
+    }
+
+    const parentWin =
+      workspaceWindow && !workspaceWindow.isDestroyed() ? workspaceWindow : undefined;
+
+    const win = new BrowserWindow({
+      width: 520,
+      height: 760,
+      parent: parentWin,
+      modal: Boolean(parentWin),
+      backgroundColor: "#07090f",
+      title: "Upgrade to Contexta Pro",
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+
+    checkoutWindow = win;
+    let settled = false;
+
+    const finish = (status: "success" | "cancelled" | "closed") => {
+      if (settled) return;
+      settled = true;
+      if (status === "success" || status === "cancelled") {
+        mainWindow?.webContents.send("contexta:checkout-status", status);
+        workspaceWindow?.webContents.send("contexta:checkout-status", status);
+      }
+      if (!win.isDestroyed()) {
+        win.close();
+      }
+      resolve({ status });
+    };
+
+    const inspectNav = (urlStr: string) => {
+      try {
+        const u = new URL(urlStr);
+        const upgrade = u.searchParams.get("upgrade");
+        if (upgrade === "success") {
+          finish("success");
+          return true;
+        }
+        if (upgrade === "cancelled") {
+          finish("cancelled");
+          return true;
+        }
+      } catch {
+        // Ignore malformed redirect URLs.
+      }
+      return false;
+    };
+
+    win.webContents.on("will-redirect", (event, urlStr) => {
+      if (inspectNav(urlStr)) {
+        event.preventDefault();
+      }
+    });
+
+    win.webContents.on("did-navigate", (_event, urlStr) => {
+      inspectNav(urlStr);
+    });
+
+    win.on("closed", () => {
+      checkoutWindow = null;
+      if (!settled) {
+        settled = true;
+        resolve({ status: "closed" });
+      }
+    });
+
+    void win.loadURL(parsed.toString());
+  });
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -216,6 +391,7 @@ async function captureActiveDisplayDataUrl(): Promise<CropSnapshotPayload> {
 async function openRegionCropper(): Promise<void> {
   const perms = getPermissionStatus();
   if (process.platform === "darwin" && perms.screen !== "granted") {
+    showFloatingPill();
     mainWindow?.webContents.send("contexta:capture-error", {
       code: "SCREEN_PERMISSION_REQUIRED",
       message: "Screen Recording permission is required to capture a region.",
@@ -266,7 +442,8 @@ async function openRegionCropper(): Promise<void> {
     cropWindow.setAlwaysOnTop(true, "screen-saver");
   }
 
-  loadRenderer(cropWindow, "/crop");
+  // Keep fullscreen cropper local for instant 0ms launch.
+  loadRenderer(cropWindow, "/crop", true);
 
   cropWindow.webContents.once("did-finish-load", () => {
     if (cropWindow && !cropWindow.isDestroyed() && pendingCropSnapshot) {
@@ -310,7 +487,6 @@ async function performSmartCapture(fromPillClick = false): Promise<{
   message?: string;
 }> {
   if (fromPillClick && mainWindow && !mainWindow.isDestroyed()) {
-    // Yield OS focus back to the previously frontmost app before simulating Cmd/Ctrl+C.
     if (process.platform === "darwin") {
       app.hide();
     } else {
@@ -322,6 +498,7 @@ async function performSmartCapture(fromPillClick = false): Promise<{
   const previousText = clipboard.readText();
 
   if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
+    showFloatingPill();
     mainWindow?.webContents.send("contexta:smart-capture-fallback", {
       reason: "ACCESSIBILITY_REQUIRED",
       fallbackClipboardText: previousText,
@@ -342,6 +519,7 @@ async function performSmartCapture(fromPillClick = false): Promise<{
 
     if (copied && copied !== CLIPBOARD_PROBE_SENTINEL && copied.trim().length > 0) {
       const trimmed = copied.trim();
+      showFloatingPill();
       if (/^https?:\/\/\S+$/i.test(trimmed)) {
         mainWindow?.webContents.send("contexta:capture-result", {
           mode: "url",
@@ -353,21 +531,14 @@ async function performSmartCapture(fromPillClick = false): Promise<{
           content: trimmed,
         });
       }
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.show();
-        mainWindow.focus();
-      }
       return { status: "captured" };
     }
 
-    // No text was selected -> fall back to interactive region crop.
     await openRegionCropper();
     return { status: "region_started" };
   } catch (err) {
     clipboard.writeText(previousText);
-    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
-      mainWindow.show();
-    }
+    showFloatingPill();
     const message = err instanceof Error ? err.message : "Auto-copy failed.";
     mainWindow?.webContents.send("contexta:smart-capture-fallback", {
       reason: "COPY_FAILED",
@@ -419,9 +590,8 @@ function handleProtocolUrl(rawUrl: string) {
       if (workspaceWindow && !workspaceWindow.isDestroyed()) {
         workspaceWindow.show();
         workspaceWindow.focus();
-      } else if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.show();
-        mainWindow.focus();
+      } else {
+        showFloatingPill();
       }
       return;
     }
@@ -432,11 +602,13 @@ function handleProtocolUrl(rawUrl: string) {
     pendingAuthToken = customToken;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("contexta:auth-token", customToken);
-      mainWindow.show();
-      mainWindow.focus();
     }
     if (workspaceWindow && !workspaceWindow.isDestroyed()) {
       workspaceWindow.webContents.send("contexta:auth-token", customToken);
+      workspaceWindow.show();
+      workspaceWindow.focus();
+    } else {
+      showFloatingPill();
     }
   } catch {
     // Ignore malformed protocol URLs.
@@ -450,10 +622,11 @@ if (!gotSingleInstanceLock) {
   app.on("second-instance", (_event, argv) => {
     const deepLink = argv.find((arg) => arg.startsWith(`${PROTOCOL_SCHEME}://`));
     if (deepLink) handleProtocolUrl(deepLink);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
+    if (workspaceWindow && !workspaceWindow.isDestroyed()) {
+      workspaceWindow.show();
+      workspaceWindow.focus();
+    } else {
+      showFloatingPill();
     }
   });
 }
@@ -473,12 +646,18 @@ app.whenReady().then(() => {
   }
 
   mainWindow = createMainWindow();
+  setupTray();
 
   globalShortcut.register(GLOBAL_HOTKEY, () => {
     void performSmartCapture(false);
   });
 
   clipboardPollTimer = setInterval(checkClipboardImage, 1500);
+
+  ipcMain.handle("contexta:get-app-info", () => ({
+    shellVersion: NATIVE_SHELL_VERSION,
+    uiSource,
+  }));
 
   ipcMain.handle("contexta:get-permissions", () => getPermissionStatus());
 
@@ -535,28 +714,22 @@ app.whenReady().then(() => {
     if (cropWindow && !cropWindow.isDestroyed()) {
       cropWindow.close();
     }
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
-      mainWindow.webContents.send("contexta:capture-result", {
-        mode: "region",
-        imageBase64: payload.imageBase64,
-        previewDataUrl: payload.dataUrl,
-        width: payload.width,
-        height: payload.height,
-        bytes: payload.bytes,
-      });
-    }
+    showFloatingPill();
+    mainWindow?.webContents.send("contexta:capture-result", {
+      mode: "region",
+      imageBase64: payload.imageBase64,
+      previewDataUrl: payload.dataUrl,
+      width: payload.width,
+      height: payload.height,
+      bytes: payload.bytes,
+    });
   });
 
   ipcMain.handle("contexta:cancel-region-crop", () => {
     if (cropWindow && !cropWindow.isDestroyed()) {
       cropWindow.close();
     }
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
-    }
+    showFloatingPill();
   });
 
   ipcMain.handle("contexta:capture-full-screen", async () => {
@@ -608,8 +781,20 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.handle("contexta:open-stripe-checkout", (_event, checkoutUrl: string) => {
+    return openStripeCheckoutModal(checkoutUrl);
+  });
+
   ipcMain.handle("contexta:open-workspace", (_event, tab?: "history" | "studio") => {
     openWorkspaceWindow(tab === "studio" ? "studio" : "history");
+  });
+
+  ipcMain.handle("contexta:hide-pill", () => {
+    mainWindow?.hide();
+  });
+
+  ipcMain.handle("contexta:show-pill", () => {
+    showFloatingPill();
   });
 
   ipcMain.handle("contexta:quit-app", () => {
@@ -632,8 +817,11 @@ app.on("window-all-closed", () => {
 });
 
 app.on("activate", () => {
-  if (!mainWindow) {
+  if (!mainWindow && !workspaceWindow) {
     mainWindow = createMainWindow();
+  } else if (workspaceWindow && !workspaceWindow.isDestroyed()) {
+    workspaceWindow.show();
+  } else {
+    showFloatingPill();
   }
 });
-

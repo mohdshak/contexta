@@ -154,3 +154,19 @@ export async function createCheckoutUrl(): Promise<string> {
   return data.checkoutUrl;
 }
 
+export interface DesktopVersionInfo {
+  minShellVersion: string;
+  latestShellVersion: string;
+  downloadUrl: string;
+}
+
+export async function fetchDesktopVersionInfo(): Promise<DesktopVersionInfo | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/desktop/version`);
+    if (!res.ok) return null;
+    return (await res.json()) as DesktopVersionInfo;
+  } catch {
+    return null;
+  }
+}
+

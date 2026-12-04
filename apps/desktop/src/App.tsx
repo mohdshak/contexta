@@ -18,10 +18,10 @@ import {
 } from "lucide-react";
 import { AiCard, type AnalyzeUiError } from "./components/AiCard";
 import { CropOverlay } from "./components/CropOverlay";
+import { DesktopSignInForm } from "./components/DesktopSignInForm";
 import { PermissionCard } from "./components/PermissionCard";
 import { WorkspaceWindow } from "./components/WorkspaceWindow";
 import {
-  API_BASE_URL,
   AuthRequiredError,
   PayloadTooLargeError,
   QuotaExceededError,
@@ -31,7 +31,6 @@ import {
   sendFollowUpRequest,
 } from "./lib/api";
 import {
-  isFirebaseConfigured,
   setCapturePinned,
   signInDesktopWithCustomToken,
   signOutDesktop,
@@ -271,7 +270,10 @@ function FloatingAssistant() {
   }, [capture, showPermissions, showAccountPanel, showQuickInput, clipboardImg.available, errorBanner]);
 
   function openDesktopSignIn() {
-    void window.contexta.openExternal(`${API_BASE_URL}/auth/desktop`);
+    setCapture(null);
+    setShowPermissions(false);
+    setShowQuickInput(false);
+    setShowAccountPanel(true);
   }
 
   async function handleUpgradeToPro() {
@@ -282,7 +284,7 @@ function FloatingAssistant() {
     }
     try {
       const checkoutUrl = await createCheckoutUrl();
-      await window.contexta.openExternal(checkoutUrl);
+      await window.contexta.openStripeCheckout(checkoutUrl);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Failed to start checkout.");
     }
@@ -411,6 +413,10 @@ function FloatingAssistant() {
     } finally {
       setSendingChat(false);
     }
+  }
+
+  async function handleHidePill() {
+    await window.contexta.hidePill();
   }
 
   async function handleQuitApp() {
@@ -566,10 +572,10 @@ function FloatingAssistant() {
 
         <button
           type="button"
-          onClick={() => void handleQuitApp()}
-          className="no-drag rounded-full p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 transition"
-          title="Quit Contexta"
-          aria-label="Quit Contexta"
+          onClick={() => void handleHidePill()}
+          className="no-drag rounded-full p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+          title="Hide floating pill (reopen via Menu Bar, Workspace, or Cmd/Ctrl+Shift+Space)"
+          aria-label="Hide floating pill"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -612,16 +618,14 @@ function FloatingAssistant() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold text-white">
-                {user ? profile?.email || user.email || "Signed in" : "Connect Contexta Account"}
+                {user ? profile?.email || user.email || "Signed in" : "Sign in to Contexta"}
               </div>
               <div className="text-[11px] text-slate-400">
                 {user
                   ? userPlan === "pro"
                     ? "Contexta Pro — Unlimited captures & custom personas"
                     : `Free Plan — ${freeRemaining} of 5 captures remaining today`
-                  : isFirebaseConfigured()
-                    ? "Sign in via browser to sync history, personas, and Pro status."
-                    : "Set VITE_FIREBASE_* keys in apps/desktop/.env to enable sign-in."}
+                  : "Sign in directly with email/password or Google."}
               </div>
             </div>
             <button
@@ -633,61 +637,59 @@ function FloatingAssistant() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!user ? (
+          {!user ? (
+            <DesktopSignInForm compact onSuccess={() => setShowAccountPanel(false)} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              {userPlan !== "pro" && (
+                <button
+                  type="button"
+                  onClick={() => void handleUpgradeToPro()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 transition"
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  Upgrade to Pro
+                </button>
+              )}
               <button
                 type="button"
-                onClick={openDesktopSignIn}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-400 transition"
+                onClick={() => {
+                  setShowAccountPanel(false);
+                  void window.contexta.openWorkspace("history");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                Sign In via Browser
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Open Workspace
               </button>
-            ) : (
-              <>
-                {userPlan !== "pro" && (
-                  <button
-                    type="button"
-                    onClick={() => void handleUpgradeToPro()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 transition"
-                  >
-                    <Crown className="h-3.5 w-3.5" />
-                    Upgrade to Pro
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAccountPanel(false);
-                    void window.contexta.openWorkspace("history");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Open Workspace
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAccountPanel(false);
-                    void window.contexta.openWorkspace("studio");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
-                >
-                  <Sliders className="h-3.5 w-3.5" />
-                  Studio
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-400 hover:bg-white/5 hover:text-white transition"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
-                </button>
-              </>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAccountPanel(false);
+                  void window.contexta.openWorkspace("studio");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-400 hover:bg-white/5 hover:text-white transition"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleQuitApp()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/25 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/15 transition"
+              >
+                Quit App
+              </button>
+            </div>
+          )}
         </div>
       )}
 

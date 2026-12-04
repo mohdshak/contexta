@@ -65,6 +65,7 @@ export interface CropSnapshotPayload {
 }
 
 export interface ContextaDesktopAPI {
+  getAppInfo: () => Promise<{ shellVersion: string; uiSource: "remote" | "local" }>;
   getPermissions: () => Promise<PermissionStatus>;
   consumePendingAuthToken: () => Promise<string | null>;
   openPermissionSettings: (target: "screen" | "accessibility") => Promise<void>;
@@ -92,7 +93,12 @@ export interface ContextaDesktopAPI {
   dismissClipboardImage: () => Promise<void>;
   copyText: (text: string) => Promise<void>;
   openExternal: (url: string) => Promise<void>;
+  openStripeCheckout: (
+    checkoutUrl: string
+  ) => Promise<{ status: "success" | "cancelled" | "closed" }>;
   openWorkspace: (tab?: "history" | "studio") => Promise<void>;
+  hidePill: () => Promise<void>;
+  showPill: () => Promise<void>;
   quitApp: () => Promise<void>;
   onCaptureResult: (cb: (payload: CapturePayload) => void) => () => void;
   onCaptureError: (cb: (payload: { code: string; message: string }) => void) => () => void;
@@ -101,6 +107,7 @@ export interface ContextaDesktopAPI {
   onCropSnapshot: (cb: (payload: CropSnapshotPayload) => void) => () => void;
   onAuthToken: (cb: (customToken: string) => void) => () => void;
   onWorkspaceTab: (cb: (tab: "history" | "studio") => void) => () => void;
+  onCheckoutStatus: (cb: (status: "success" | "cancelled") => void) => () => void;
 }
 
 declare global {

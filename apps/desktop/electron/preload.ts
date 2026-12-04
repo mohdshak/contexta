@@ -44,6 +44,9 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
 }
 
 contextBridge.exposeInMainWorld("contexta", {
+  getAppInfo: (): Promise<{ shellVersion: string; uiSource: "remote" | "local" }> =>
+    ipcRenderer.invoke("contexta:get-app-info"),
+
   getPermissions: (): Promise<PermissionStatus> =>
     ipcRenderer.invoke("contexta:get-permissions"),
 
@@ -95,8 +98,19 @@ contextBridge.exposeInMainWorld("contexta", {
   openExternal: (url: string): Promise<void> =>
     ipcRenderer.invoke("contexta:open-external", url),
 
+  openStripeCheckout: (
+    checkoutUrl: string
+  ): Promise<{ status: "success" | "cancelled" | "closed" }> =>
+    ipcRenderer.invoke("contexta:open-stripe-checkout", checkoutUrl),
+
   openWorkspace: (tab?: "history" | "studio"): Promise<void> =>
     ipcRenderer.invoke("contexta:open-workspace", tab),
+
+  hidePill: (): Promise<void> =>
+    ipcRenderer.invoke("contexta:hide-pill"),
+
+  showPill: (): Promise<void> =>
+    ipcRenderer.invoke("contexta:show-pill"),
 
   quitApp: (): Promise<void> =>
     ipcRenderer.invoke("contexta:quit-app"),
@@ -121,5 +135,8 @@ contextBridge.exposeInMainWorld("contexta", {
 
   onWorkspaceTab: (cb: (tab: "history" | "studio") => void) =>
     subscribe("contexta:workspace-tab", cb),
+
+  onCheckoutStatus: (cb: (status: "success" | "cancelled") => void) =>
+    subscribe("contexta:checkout-status", cb),
 });
 

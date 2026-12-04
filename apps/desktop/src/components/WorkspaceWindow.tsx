@@ -5,9 +5,9 @@ import {
   Check,
   Copy,
   Crown,
+  Download,
   History,
   Loader2,
-  LogIn,
   LogOut,
   Save,
   Search,
@@ -16,7 +16,13 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { API_BASE_URL, createCheckoutUrl, sendFollowUpRequest } from "../lib/api";
+import {
+  type DesktopVersionInfo,
+  createCheckoutUrl,
+  fetchDesktopVersionInfo,
+  sendFollowUpRequest,
+} from "../lib/api";
+import { DesktopSignInForm } from "./DesktopSignInForm";
 import {
   type DesktopCaptureItem,
   deleteCapture,
@@ -90,6 +96,8 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [upgrading, setUpgrading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [checkoutBanner, setCheckoutBanner] = useState<string | null>(null);
+  const [nativeUpdate, setNativeUpdate] = useState<DesktopVersionInfo | null>(null);
 
   // Studio draft state
   const [draftPersona, setDraftPersona] = useState<PersonaId | null>(null);
@@ -105,9 +113,26 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
     const unsubToken = window.contexta.onAuthToken((customToken) => {
       void signInDesktopWithCustomToken(customToken);
     });
+    const unsubCheckout = window.contexta.onCheckoutStatus((status) => {
+      if (status === "success") {
+        setCheckoutBanner("Payment complete! Contexta Pro is unlocking now.");
+      } else if (status === "cancelled") {
+        setCheckoutBanner("Checkout cancelled.");
+      }
+    });
+
+    void Promise.all([window.contexta.getAppInfo(), fetchDesktopVersionInfo()]).then(
+      ([info, remote]) => {
+        if (remote && remote.latestShellVersion !== info.shellVersion) {
+          setNativeUpdate(remote);
+        }
+      }
+    );
+
     return () => {
       unsubTab();
       unsubToken();
+      unsubCheckout();
     };
   }, []);
 
@@ -176,10 +201,11 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
 
   async function handleUpgrade() {
     setBannerError(null);
+    setCheckoutBanner(null);
     setUpgrading(true);
     try {
       const checkoutUrl = await createCheckoutUrl();
-      await window.contexta.openExternal(checkoutUrl);
+      await window.contexta.openStripeCheckout(checkoutUrl);
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : "Failed to start Stripe Checkout.");
     } finally {
@@ -286,7 +312,17 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
         </div>
 
         <div className="no-drag flex items-center gap-2">
-          {user ? (
+          <button
+            type="button"
+            onClick={() => void window.contexta.showPill()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+            title="Show floating capture pill"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+            <span>Show Pill</span>
+          </button>
+
+          {user && (
             <>
               <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs">
                 {userPlan === "pro" ? (
@@ -329,18 +365,32 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
                 Sign Out
               </button>
             </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void window.contexta.openExternal(`${API_BASE_URL}/auth/desktop`)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 transition"
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              Sign In
-            </button>
           )}
         </div>
       </header>
+
+      {nativeUpdate && (
+        <div className="mx-5 mt-3 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 flex items-center justify-between gap-3 text-xs text-indigo-200">
+          <span>
+            A new native desktop shell (<strong>v{nativeUpdate.latestShellVersion}</strong>) is
+            available.
+          </span>
+          <button
+            type="button"
+            onClick={() => void window.contexta.openExternal(nativeUpdate.downloadUrl)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-2.5 py-1 font-medium text-white hover:bg-indigo-400 transition"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download
+          </button>
+        </div>
+      )}
+
+      {checkoutBanner && (
+        <div className="mx-5 mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-200">
+          {checkoutBanner}
+        </div>
+      )}
 
       {bannerError && (
         <div className="mx-5 mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
@@ -355,25 +405,17 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
         </div>
       ) : !user ? (
         <div className="flex-1 flex items-center justify-center px-6">
-          <div className="max-w-md w-full rounded-2xl border border-white/10 bg-slate-900/70 p-6 text-center space-y-4">
-            <div className="mx-auto h-10 w-10 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center">
-              <Sparkles className="h-5 w-5 text-indigo-400" />
-            </div>
-            <div className="space-y-1">
+          <div className="max-w-md w-full rounded-2xl border border-white/10 bg-slate-900/70 p-6 space-y-5 shadow-2xl">
+            <div className="text-center space-y-1.5">
+              <div className="mx-auto h-10 w-10 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center">
+                <Sparkles className="h-5 w-5 text-indigo-400" />
+              </div>
               <h2 className="text-lg font-semibold text-white">Sign in to Contexta Workspace</h2>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Connect your account once via your browser to sync searchable capture history,
-                custom AI personas, and Contexta Pro right inside this desktop app.
+                Sign in natively with email &amp; password, or continue with Google.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void window.contexta.openExternal(`${API_BASE_URL}/auth/desktop`)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-400 transition"
-            >
-              <LogIn className="h-4 w-4" />
-              Sign In via Browser
-            </button>
+            <DesktopSignInForm />
           </div>
         </div>
       ) : tab === "studio" ? (

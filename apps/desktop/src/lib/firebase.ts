@@ -1,8 +1,10 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
   signInWithCustomToken,
+  signInWithEmailAndPassword,
   signOut,
   type Auth,
   type User,
@@ -59,6 +61,35 @@ export function getDesktopDb(): Firestore {
 export async function signInDesktopWithCustomToken(customToken: string): Promise<User> {
   const auth = getDesktopAuth();
   const cred = await signInWithCustomToken(auth, customToken);
+  return cred.user;
+}
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(
+  /\/$/,
+  ""
+);
+
+async function ensureBackendUserRecord(user: User): Promise<void> {
+  const token = await user.getIdToken();
+  await fetch(`${API_BASE}/api/auth/ensure-user`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+export async function signInDesktopWithEmail(email: string, password: string): Promise<User> {
+  const auth = getDesktopAuth();
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  await ensureBackendUserRecord(cred.user);
+  return cred.user;
+}
+
+export async function signUpDesktopWithEmail(email: string, password: string): Promise<User> {
+  const auth = getDesktopAuth();
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  await ensureBackendUserRecord(cred.user);
   return cred.user;
 }
 
