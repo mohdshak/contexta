@@ -83,22 +83,28 @@ export function MarkdownView({ content }: { content: string }) {
       continue;
     }
 
-    if (/^###\s+/.test(line)) {
+    if (/^#{3,6}\s+/.test(line)) {
       blocks.push(
         <h4 key={`h3-${i}`} className="text-sm font-semibold text-indigo-200 pt-1">
-          {renderInline(line.replace(/^###\s+/, ""))}
+          {renderInline(line.replace(/^#{3,6}\s+/, ""))}
         </h4>
       );
       i++;
       continue;
     }
 
-    if (/^##?\s+/.test(line)) {
+    if (/^#{1,2}\s+/.test(line)) {
       blocks.push(
         <h3 key={`h2-${i}`} className="text-base font-semibold text-white pt-1">
-          {renderInline(line.replace(/^##?\s+/, ""))}
+          {renderInline(line.replace(/^#{1,2}\s+/, ""))}
         </h3>
       );
+      i++;
+      continue;
+    }
+
+    if (/^\s*---+\s*$/.test(line)) {
+      blocks.push(<hr key={`hr-${i}`} className="border-slate-800 my-2" />);
       i++;
       continue;
     }

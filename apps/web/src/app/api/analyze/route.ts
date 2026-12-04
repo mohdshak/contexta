@@ -130,6 +130,15 @@ export async function POST(req: NextRequest) {
         createdAt: FieldValue.serverTimestamp(),
       });
 
+      tx.set(
+        db.collection("settings").doc(uid),
+        {
+          desktopConnected: true,
+          desktopLastSeenAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+
       return plan === "pro" ? null : Math.max(0, FREE_DAILY_QUOTA - (usedToday + 1));
     });
 

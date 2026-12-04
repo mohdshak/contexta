@@ -190,7 +190,7 @@ function DashboardContent() {
   }, []);
 
   const isDesktopConnected =
-    desktopFlag && desktopLastSeenMs > 0 && nowMs - desktopLastSeenMs < 2 * 60 * 1000;
+    desktopFlag && desktopLastSeenMs > 0 && nowMs - desktopLastSeenMs < 5 * 60 * 1000;
 
   const filteredCaptures = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
