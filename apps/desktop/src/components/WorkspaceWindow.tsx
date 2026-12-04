@@ -410,9 +410,9 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
               <div className="mx-auto h-10 w-10 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center">
                 <Sparkles className="h-5 w-5 text-indigo-400" />
               </div>
-              <h2 className="text-lg font-semibold text-white">Sign in to Contexta Workspace</h2>
+              <h2 className="text-lg font-semibold text-white">Welcome to Contexta Workspace</h2>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Sign in natively with email &amp; password, or continue with Google.
+                Sign in or register an account to sync captures, personas, and Pro access.
               </p>
             </div>
             <DesktopSignInForm />

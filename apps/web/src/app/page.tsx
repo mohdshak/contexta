@@ -7,17 +7,15 @@ import {
   Download,
   Globe,
   Layers,
+  LogIn,
   Maximize2,
   MessageSquare,
-  Monitor,
   Sparkles,
   Type as TypeIcon,
+  UserPlus,
 } from "lucide-react";
 import { UpgradeBanner } from "@/components/UpgradeBanner";
-
-const MAC_DMG_URL =
-  "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.0-arm64.dmg";
-const RELEASES_URL = "https://github.com/mohdshak/contexta/releases/latest";
+import { MAC_DMG_FILENAME, MAC_DMG_URL, RELEASES_URL } from "@/lib/downloads";
 
 const CAPTURE_MODES = [
   {
@@ -98,19 +96,26 @@ export default function HomePage() {
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/auth/desktop"
+              href="/auth?mode=signin"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
             >
-              <Monitor className="h-3.5 w-3.5" />
-              Connect Desktop
+              <LogIn className="h-3.5 w-3.5" />
+              Sign In
+            </Link>
+            <Link
+              href="/auth?mode=signup"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400 transition"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Get Started
             </Link>
             <a
               href={MAC_DMG_URL}
-              download="Contexta-0.1.0-arm64.dmg"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400 transition"
+              download={MAC_DMG_FILENAME}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-3.5 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
             >
               <Download className="h-3.5 w-3.5" />
-              Download App
+              Download .dmg
             </a>
           </div>
         </div>
@@ -143,30 +148,36 @@ export default function HomePage() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <a
-              href={MAC_DMG_URL}
-              download="Contexta-0.1.0-arm64.dmg"
+            <Link
+              href="/auth?mode=signup"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-slate-200 transition shadow-lg"
             >
+              <UserPlus className="h-4 w-4" />
+              Create Account &amp; Download
+            </Link>
+            <Link
+              href="/auth?mode=signin"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-3 text-sm font-medium text-slate-100 hover:bg-slate-800 transition"
+            >
+              <LogIn className="h-4 w-4" />
+              Sign In
+            </Link>
+            <a
+              href={MAC_DMG_URL}
+              download={MAC_DMG_FILENAME}
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
+            >
               <Download className="h-4 w-4" />
-              Download for macOS (.dmg)
+              macOS (.dmg)
             </a>
             <a
               href={RELEASES_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-3 text-sm font-medium text-slate-100 hover:bg-slate-800 transition"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-3 text-sm font-medium text-slate-300 hover:bg-slate-800 transition"
             >
-              <Download className="h-4 w-4" />
-              Download for Windows (.exe)
+              Windows (.exe)
             </a>
-            <Link
-              href="/auth/desktop"
-              className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
-            >
-              <Monitor className="h-4 w-4" />
-              Connect Desktop Account
-            </Link>
           </div>
 
           {/* Floating Pill Preview */}
@@ -314,13 +325,12 @@ export default function HomePage() {
               </ul>
             </div>
 
-            <a
-              href={MAC_DMG_URL}
-              download="Contexta-0.1.0-arm64.dmg"
+            <Link
+              href="/auth?mode=signup"
               className="block text-center rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
             >
-              Download Free Desktop App
-            </a>
+              Create Free Account &amp; Download
+            </Link>
           </div>
 
           {/* Pro */}
@@ -354,10 +364,10 @@ export default function HomePage() {
             </div>
 
             <Link
-              href="/auth/desktop"
+              href="/auth?mode=signin"
               className="block text-center rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 transition"
             >
-              Connect Desktop &amp; Upgrade
+              Sign In &amp; Upgrade
             </Link>
           </div>
         </div>
@@ -379,8 +389,14 @@ export default function HomePage() {
             <a href="#download" className="hover:text-slate-300 transition">
               Download
             </a>
+            <Link href="/auth?mode=signup" className="hover:text-slate-300 transition">
+              Sign Up
+            </Link>
+            <Link href="/auth?mode=signin" className="hover:text-slate-300 transition">
+              Sign In
+            </Link>
             <Link href="/auth/desktop" className="hover:text-slate-300 transition">
-              Desktop Auth
+              Desktop Link
             </Link>
           </div>
         </div>

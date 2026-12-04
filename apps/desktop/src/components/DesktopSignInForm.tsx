@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ExternalLink, LogIn } from "lucide-react";
+import { ExternalLink, LogIn, UserPlus } from "lucide-react";
 import { API_BASE_URL } from "../lib/api";
 import {
   isFirebaseConfigured,
@@ -13,15 +13,28 @@ interface DesktopSignInFormProps {
 }
 
 export function DesktopSignInForm({ compact = false, onSuccess }: DesktopSignInFormProps) {
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const configured = isFirebaseConfigured();
 
-  async function handleSubmit(mode: "signin" | "signup") {
+  async function handleSubmit() {
     if (!email.trim() || !password) return;
+    if (mode === "signup") {
+      if (password.length < 6) {
+        setError("Password must be at least 6 characters.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
+    }
+
     setError(null);
     setBusy(true);
     try {
@@ -46,15 +59,49 @@ export function DesktopSignInForm({ compact = false, onSuccess }: DesktopSignInF
         </div>
       )}
 
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+        <button
+          type="button"
+          onClick={() => {
+            setMode("signin");
+            setError(null);
+          }}
+          className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition ${
+            mode === "signin"
+              ? "bg-indigo-500 text-white shadow"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <LogIn className="h-3 w-3" />
+          Sign In
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode("signup");
+            setError(null);
+          }}
+          className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition ${
+            mode === "signup"
+              ? "bg-indigo-500 text-white shadow"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <UserPlus className="h-3 w-3" />
+          Register
+        </button>
+      </div>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void handleSubmit("signin");
+          void handleSubmit();
         }}
         className="space-y-2"
       >
         <input
           type="email"
+          required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Email address"
@@ -62,29 +109,45 @@ export function DesktopSignInForm({ compact = false, onSuccess }: DesktopSignInF
         />
         <input
           type="password"
+          required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
+          placeholder={mode === "signup" ? "Password (min 6 chars)" : "Password"}
           className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
         />
-        <div className="flex gap-2">
-          <button
-            type="submit"
-            disabled={busy || !configured || !email.trim() || !password}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-500 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-400 disabled:opacity-45 transition"
-          >
-            <LogIn className="h-3.5 w-3.5" />
-            {busy ? "Signing in..." : "Sign In"}
-          </button>
-          <button
-            type="button"
-            disabled={busy || !configured || !email.trim() || !password}
-            onClick={() => void handleSubmit("signup")}
-            className="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 disabled:opacity-45 transition"
-          >
-            Sign Up
-          </button>
-        </div>
+        {mode === "signup" && (
+          <input
+            type="password"
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm password"
+            className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+          />
+        )}
+        <button
+          type="submit"
+          disabled={
+            busy ||
+            !configured ||
+            !email.trim() ||
+            !password ||
+            (mode === "signup" && !confirmPassword)
+          }
+          className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-500 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-400 disabled:opacity-45 transition"
+        >
+          {mode === "signup" ? (
+            <>
+              <UserPlus className="h-3.5 w-3.5" />
+              {busy ? "Creating account..." : "Create Account"}
+            </>
+          ) : (
+            <>
+              <LogIn className="h-3.5 w-3.5" />
+              {busy ? "Signing in..." : "Sign In"}
+            </>
+          )}
+        </button>
       </form>
 
       <div className="flex items-center gap-2 text-[10px] text-slate-500">
