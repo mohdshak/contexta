@@ -11,6 +11,8 @@ import {
   doc,
   getFirestore,
   onSnapshot,
+  serverTimestamp,
+  setDoc,
   updateDoc,
   type Firestore,
 } from "firebase/firestore";
@@ -144,5 +146,18 @@ export function subscribeUserSettings(
 export async function setCapturePinned(captureId: string, pinned: boolean): Promise<void> {
   const db = getDesktopDb();
   await updateDoc(doc(db, "captures", captureId), { pinned });
+}
+
+export async function updateDesktopPresence(uid: string, connected: boolean): Promise<void> {
+  if (!isFirebaseConfigured()) return;
+  const db = getDesktopDb();
+  await setDoc(
+    doc(db, "settings", uid),
+    {
+      desktopConnected: connected,
+      desktopLastSeenAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 }
 

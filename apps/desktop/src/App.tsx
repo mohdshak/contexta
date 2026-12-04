@@ -36,6 +36,7 @@ import {
   subscribeDesktopAuth,
   subscribeUserProfile,
   subscribeUserSettings,
+  updateDesktopPresence,
 } from "./lib/firebase";
 import { compressImageDataUrl } from "./lib/image";
 import type {
@@ -184,19 +185,28 @@ function FloatingAssistant() {
     };
   }, []);
 
-  // Real-time Firestore listeners for user plan (Pro unlock) and settings
+  // Real-time Firestore listeners for user plan (Pro unlock), settings, and desktop presence
   useEffect(() => {
     if (!user?.uid) return;
-    const unsubProfile = subscribeUserProfile(user.uid, (nextProfile) => {
+    const uid = user.uid;
+
+    const unsubProfile = subscribeUserProfile(uid, (nextProfile) => {
       setProfile(nextProfile);
     });
-    const unsubSettings = subscribeUserSettings(user.uid, (nextSettings) => {
+    const unsubSettings = subscribeUserSettings(uid, (nextSettings) => {
       setSettings(nextSettings);
       if (nextSettings?.activePersona) {
         setPersona(nextSettings.activePersona);
       }
     });
+
+    void updateDesktopPresence(uid, true).catch(() => {});
+    const heartbeat = setInterval(() => {
+      void updateDesktopPresence(uid, true).catch(() => {});
+    }, 30000);
+
     return () => {
+      clearInterval(heartbeat);
       unsubProfile();
       unsubSettings();
     };
@@ -401,6 +411,26 @@ function FloatingAssistant() {
     }
   }
 
+  async function handleQuitApp() {
+    if (user?.uid) {
+      await Promise.race([
+        updateDesktopPresence(user.uid, false).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
+    }
+    await window.contexta.quitApp();
+  }
+
+  async function handleSignOut() {
+    if (user?.uid) {
+      await Promise.race([
+        updateDesktopPresence(user.uid, false).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
+    }
+    await signOutDesktop();
+  }
+
   const userPlan = profile?.plan ?? "free";
   const freeRemaining = Math.max(0, 5 - (profile?.freeCapturesUsedToday ?? 0));
   const needsAttention =
@@ -525,7 +555,7 @@ function FloatingAssistant() {
 
         <button
           type="button"
-          onClick={() => void window.contexta.quitApp()}
+          onClick={() => void handleQuitApp()}
           className="no-drag rounded-full p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 transition"
           title="Quit Contexta"
           aria-label="Quit Contexta"
@@ -624,7 +654,7 @@ function FloatingAssistant() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void signOutDesktop()}
+                  onClick={() => void handleSignOut()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-400 hover:bg-white/5 hover:text-white transition"
                 >
                   <LogOut className="h-3.5 w-3.5" />

@@ -63,6 +63,8 @@ function DashboardContent() {
   const [activePersona, setActivePersona] = useState<PersonaId>("strategist");
   const [customSystemPrompt, setCustomSystemPrompt] = useState("");
   const [autoSuggest, setAutoSuggest] = useState(true);
+  const [desktopFlag, setDesktopFlag] = useState(false);
+  const [desktopLastSeenMs, setDesktopLastSeenMs] = useState(0);
 
   const [captures, setCaptures] = useState<DashboardCaptureItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -117,6 +119,8 @@ function DashboardContent() {
         typeof data.customSystemPrompt === "string" ? data.customSystemPrompt : ""
       );
       setAutoSuggest(data.autoSuggest !== false);
+      setDesktopFlag(Boolean(data.desktopConnected));
+      setDesktopLastSeenMs(extractMillis(data.desktopLastSeenAt));
     });
 
     const capturesQuery = query(
@@ -177,6 +181,16 @@ function DashboardContent() {
       unsubCaptures();
     };
   }, [user?.uid]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const isDesktopConnected =
+    desktopFlag && desktopLastSeenMs > 0 && nowMs - desktopLastSeenMs < 2 * 60 * 1000;
 
   const filteredCaptures = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -333,10 +347,23 @@ function DashboardContent() {
 
           <Link
             href="/auth/desktop"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
+            className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+              isDesktopConnected
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
+                : "border-slate-700 text-slate-200 hover:bg-slate-800"
+            }`}
+            title={
+              isDesktopConnected
+                ? "Desktop app is connected — click to reconnect if needed"
+                : "Connect Contexta Desktop"
+            }
           >
-            <Monitor className="h-3.5 w-3.5" />
-            Connect Desktop
+            {isDesktopConnected ? (
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+            ) : (
+              <Monitor className="h-3.5 w-3.5" />
+            )}
+            {isDesktopConnected ? "Connected Desktop" : "Connect Desktop"}
           </Link>
 
           <button
