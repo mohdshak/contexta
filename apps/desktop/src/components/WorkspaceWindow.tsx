@@ -9,6 +9,7 @@ import {
   History,
   Loader2,
   LogOut,
+  RefreshCw,
   Save,
   Search,
   Send,
@@ -17,11 +18,10 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  type DesktopVersionInfo,
   createCheckoutUrl,
-  fetchDesktopVersionInfo,
   sendFollowUpRequest,
 } from "../lib/api";
+import { useDesktopUpdater } from "../lib/useDesktopUpdater";
 import { DesktopSignInForm } from "./DesktopSignInForm";
 import {
   type DesktopCaptureItem,
@@ -97,7 +97,8 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
   const [upgrading, setUpgrading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [checkoutBanner, setCheckoutBanner] = useState<string | null>(null);
-  const [nativeUpdate, setNativeUpdate] = useState<DesktopVersionInfo | null>(null);
+
+  const updater = useDesktopUpdater();
 
   // Studio draft state
   const [draftPersona, setDraftPersona] = useState<PersonaId | null>(null);
@@ -120,14 +121,6 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
         setCheckoutBanner("Checkout cancelled.");
       }
     });
-
-    void Promise.all([window.contexta.getAppInfo(), fetchDesktopVersionInfo()]).then(
-      ([info, remote]) => {
-        if (remote && remote.latestShellVersion !== info.shellVersion) {
-          setNativeUpdate(remote);
-        }
-      }
-    );
 
     return () => {
       unsubTab();
@@ -358,6 +351,17 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
 
               <button
                 type="button"
+                disabled={updater.checking}
+                onClick={() => void updater.checkForUpdates(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5 text-xs text-slate-400 hover:bg-white/5 hover:text-white transition"
+                title="Check for Contexta updates"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${updater.checking ? "animate-spin" : ""}`} />
+                {updater.shellVersion ? `v${updater.shellVersion}` : "Updates"}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => void handleSignOut()}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5 text-xs text-slate-400 hover:bg-white/5 hover:text-white transition"
               >
@@ -369,19 +373,45 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
         </div>
       </header>
 
-      {nativeUpdate && (
-        <div className="mx-5 mt-3 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 flex items-center justify-between gap-3 text-xs text-indigo-200">
-          <span>
-            A new native desktop shell (<strong>v{nativeUpdate.latestShellVersion}</strong>) is
-            available.
-          </span>
+      {updater.availableUpdate && !updater.dismissed && (
+        <div className="mx-5 mt-3 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-indigo-200">
+          <div className="space-y-0.5">
+            <div>
+              Contexta <strong>v{updater.availableUpdate.latestShellVersion}</strong> is available
+              {updater.shellVersion ? ` (installed v${updater.shellVersion})` : ""}.
+              {updater.availableUpdate.releaseNotes ? ` ${updater.availableUpdate.releaseNotes}` : ""}
+            </div>
+            {updater.updating && updater.progress && (
+              <div className="text-[11px] text-indigo-300">{updater.progress.message}</div>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={updater.updating}
+              onClick={() => void updater.installUpdate()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-1.5 font-medium text-white hover:bg-indigo-400 disabled:opacity-60 transition"
+            >
+              {updater.updating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              {updater.updating ? "Updating..." : "Update & Restart"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {updater.updateMessage && (
+        <div className="mx-5 mt-3 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 flex items-center justify-between gap-3 text-xs text-indigo-200">
+          <span>{updater.updateMessage}</span>
           <button
             type="button"
-            onClick={() => void window.contexta.openExternal(nativeUpdate.downloadUrl)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-2.5 py-1 font-medium text-white hover:bg-indigo-400 transition"
+            onClick={updater.clearMessage}
+            className="text-indigo-300 hover:text-white text-[11px]"
           >
-            <Download className="h-3.5 w-3.5" />
-            Download
+            Dismiss
           </button>
         </div>
       )}

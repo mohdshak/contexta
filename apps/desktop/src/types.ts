@@ -102,6 +102,11 @@ export interface ContextaDesktopAPI {
     checkoutUrl: string
   ) => Promise<{ status: "success" | "cancelled" | "closed" }>;
   openWorkspace: (tab?: "history" | "studio") => Promise<void>;
+  installAppUpdate?: (
+    downloadUrl: string
+  ) => Promise<
+    { ok: true; mode: "self_updating" | "opened_installer" } | { ok: false; error: string }
+  >;
   hidePill: () => Promise<void>;
   showPill: () => Promise<void>;
   quitApp: () => Promise<void>;
@@ -114,6 +119,13 @@ export interface ContextaDesktopAPI {
   onWorkspaceTab: (cb: (tab: "history" | "studio") => void) => () => void;
   onCheckoutStatus: (cb: (status: "success" | "cancelled") => void) => () => void;
   onAutoDetectStatus?: (cb: (payload: { enabled: boolean; axTrusted: boolean }) => void) => () => void;
+  onUpdateProgress?: (
+    cb: (payload: {
+      stage: "downloading" | "mounting" | "installing" | "error";
+      percent?: number;
+      message: string;
+    }) => void
+  ) => () => void;
 }
 
 declare global {

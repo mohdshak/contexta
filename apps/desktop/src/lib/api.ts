@@ -157,12 +157,16 @@ export async function createCheckoutUrl(): Promise<string> {
 export interface DesktopVersionInfo {
   minShellVersion: string;
   latestShellVersion: string;
+  releaseNotes?: string;
   downloadUrl: string;
+  apiDownloadUrl?: string;
 }
 
 export async function fetchDesktopVersionInfo(): Promise<DesktopVersionInfo | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/desktop/version`);
+    const res = await fetch(`${API_BASE_URL}/api/desktop/version`, {
+      cache: "no-store",
+    });
     if (!res.ok) return null;
     return (await res.json()) as DesktopVersionInfo;
   } catch {

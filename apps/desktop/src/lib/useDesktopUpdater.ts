@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from "react";
+import { type DesktopVersionInfo, fetchDesktopVersionInfo } from "./api";
+
+export interface UpdateProgressState {
+  stage: "downloading" | "mounting" | "installing" | "error";
+  percent?: number;
+  message: string;
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] ?? 0;
+    const vb = pb[i] ?? 0;
+    if (va !== vb) return va - vb;
+  }
+  return 0;
+}
+
+export function useDesktopUpdater() {
+  const [shellVersion, setShellVersion] = useState<string | null>(null);
+  const [availableUpdate, setAvailableUpdate] = useState<DesktopVersionInfo | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [progress, setProgress] = useState<UpdateProgressState | null>(null);
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+
+  const checkForUpdates = useCallback(async (manual = false) => {
+    setChecking(true);
+    if (manual) setUpdateMessage(null);
+    try {
+      const [info, remote] = await Promise.all([
+        window.contexta.getAppInfo(),
+        fetchDesktopVersionInfo(),
+      ]);
+      setShellVersion(info.shellVersion);
+
+      if (remote && compareSemver(remote.latestShellVersion, info.shellVersion) > 0) {
+        setAvailableUpdate(remote);
+        setDismissed(false);
+      } else {
+        setAvailableUpdate(null);
+        if (manual) {
+          setUpdateMessage(`Contexta v${info.shellVersion} is up to date.`);
+        }
+      }
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkForUpdates(false);
+    const timer = setInterval(() => {
+      void checkForUpdates(false);
+    }, 30 * 60 * 1000);
+
+    const unsubProgress = window.contexta.onUpdateProgress?.((evt) => {
+      setProgress(evt);
+      if (evt.stage === "error") {
+        setUpdating(false);
+        setUpdateMessage(evt.message);
+      }
+    });
+
+    return () => {
+      clearInterval(timer);
+      unsubProgress?.();
+    };
+  }, [checkForUpdates]);
+
+  const installUpdate = useCallback(async () => {
+    if (!availableUpdate || updating) return;
+    const targetUrl = availableUpdate.apiDownloadUrl || availableUpdate.downloadUrl;
+    setUpdateMessage(null);
+
+    if (typeof window.contexta.installAppUpdate !== "function") {
+      await window.contexta.openExternal(targetUrl);
+      setUpdateMessage(
+        `Installer opened in your browser — install v${availableUpdate.latestShellVersion} once to enable 1-click in-app updates.`
+      );
+      return;
+    }
+
+    setUpdating(true);
+    setProgress({
+      stage: "downloading",
+      percent: 0,
+      message: "Starting download...",
+    });
+
+    try {
+      const res = await window.contexta.installAppUpdate(targetUrl);
+      if (!res.ok) {
+        setUpdating(false);
+        setUpdateMessage(res.error);
+        return;
+      }
+      if (res.mode === "opened_installer") {
+        setUpdating(false);
+        setProgress(null);
+        setUpdateMessage(
+          `Downloaded Contexta v${availableUpdate.latestShellVersion} — drag it to Applications to finish updating.`
+        );
+      }
+    } catch (err) {
+      setUpdating(false);
+      setUpdateMessage(err instanceof Error ? err.message : "Update failed.");
+    }
+  }, [availableUpdate, updating]);
+
+  return {
+    shellVersion,
+    availableUpdate,
+    checking,
+    updating,
+    progress,
+    updateMessage,
+    dismissed,
+    dismissUpdate: () => setDismissed(true),
+    clearMessage: () => setUpdateMessage(null),
+    checkForUpdates,
+    installUpdate,
+  };
+}
+

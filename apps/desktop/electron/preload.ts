@@ -117,6 +117,12 @@ contextBridge.exposeInMainWorld("contexta", {
   openWorkspace: (tab?: "history" | "studio"): Promise<void> =>
     ipcRenderer.invoke("contexta:open-workspace", tab),
 
+  installAppUpdate: (
+    downloadUrl: string
+  ): Promise<
+    { ok: true; mode: "self_updating" | "opened_installer" } | { ok: false; error: string }
+  > => ipcRenderer.invoke("contexta:install-app-update", downloadUrl),
+
   hidePill: (): Promise<void> =>
     ipcRenderer.invoke("contexta:hide-pill"),
 
@@ -152,5 +158,13 @@ contextBridge.exposeInMainWorld("contexta", {
 
   onAutoDetectStatus: (cb: (payload: { enabled: boolean; axTrusted: boolean }) => void) =>
     subscribe("contexta:auto-detect-status", cb),
+
+  onUpdateProgress: (
+    cb: (payload: {
+      stage: "downloading" | "mounting" | "installing" | "error";
+      percent?: number;
+      message: string;
+    }) => void
+  ) => subscribe("contexta:update-progress", cb),
 });
 

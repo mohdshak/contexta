@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import {
+  ArrowUpCircle,
   Crop,
   Crown,
   GripVertical,
   Image as ImageIcon,
   LayoutGrid,
   Link2,
+  Loader2,
   LogIn,
   LogOut,
   Maximize2,
   MousePointerClick,
+  RefreshCw,
   ShieldAlert,
   Sliders,
   Sparkles,
@@ -41,6 +44,7 @@ import {
   updateDesktopPresence,
 } from "./lib/firebase";
 import { compressImageDataUrl } from "./lib/image";
+import { useDesktopUpdater } from "./lib/useDesktopUpdater";
 import type {
   AnalyzeResult,
   CapturePayload,
@@ -105,6 +109,8 @@ function FloatingAssistant() {
   const [autoDetect, setAutoDetect] = useState(false);
   const [autoNotice, setAutoNotice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const updater = useDesktopUpdater();
 
   const personaRef = useRef<PersonaId>(persona);
   personaRef.current = persona;
@@ -352,6 +358,11 @@ function FloatingAssistant() {
     clipboardImg.available,
     errorBanner,
     autoNotice,
+    updater.availableUpdate,
+    updater.updating,
+    updater.progress,
+    updater.updateMessage,
+    updater.dismissed,
   ]);
 
   function openDesktopSignIn() {
@@ -716,6 +727,60 @@ function FloatingAssistant() {
         </button>
       </div>
 
+      {/* In-App Update Notification Chip */}
+      {updater.availableUpdate &&
+        !updater.dismissed &&
+        !capture &&
+        !showPermissions &&
+        !showAccountPanel &&
+        !showQuickInput && (
+          <div className="no-drag flex items-center gap-2 rounded-full border border-indigo-400/40 bg-slate-950/92 backdrop-blur-xl px-3 py-1.5 text-[11px] text-indigo-100 shadow-lg">
+            <ArrowUpCircle className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+            <span className="truncate max-w-[300px]">
+              {updater.updating && updater.progress
+                ? updater.progress.message
+                : `Contexta v${updater.availableUpdate.latestShellVersion} update ready`}
+            </span>
+            <button
+              type="button"
+              disabled={updater.updating}
+              onClick={() => void updater.installUpdate()}
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-indigo-500 px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-indigo-400 disabled:opacity-60 transition"
+            >
+              {updater.updating && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+              {updater.updating ? "Updating..." : "Update Now"}
+            </button>
+            {!updater.updating && (
+              <button
+                type="button"
+                onClick={updater.dismissUpdate}
+                className="text-slate-400 hover:text-white transition"
+                aria-label="Dismiss update notification"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        )}
+
+      {/* Update Status Message */}
+      {updater.updateMessage &&
+        !capture &&
+        !showPermissions &&
+        !showAccountPanel &&
+        !showQuickInput && (
+          <div className="no-drag flex items-center gap-2 rounded-xl border border-indigo-400/30 bg-slate-950/90 px-3 py-1.5 text-[11px] text-indigo-200 shadow-lg">
+            <span className="max-w-[430px]">{updater.updateMessage}</span>
+            <button
+              type="button"
+              onClick={updater.clearMessage}
+              className="text-slate-400 hover:text-white transition"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+
       {/* Clipboard Image Bonus Chip */}
       {clipboardImg.available && !capture && !showPermissions && !showAccountPanel && (
         <div className="no-drag flex items-center gap-2 rounded-full border border-indigo-400/30 bg-slate-950/90 backdrop-blur-xl px-3 py-1 text-xs text-indigo-200 shadow-lg">
@@ -831,6 +896,15 @@ function FloatingAssistant() {
               >
                 <Sliders className="h-3.5 w-3.5" />
                 Studio
+              </button>
+              <button
+                type="button"
+                disabled={updater.checking}
+                onClick={() => void updater.checkForUpdates(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${updater.checking ? "animate-spin" : ""}`} />
+                {updater.shellVersion ? `v${updater.shellVersion} · Check Updates` : "Check Updates"}
               </button>
               <button
                 type="button"

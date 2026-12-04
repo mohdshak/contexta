@@ -1,8 +1,8 @@
-export const DESKTOP_VERSION = "0.1.0";
+export const DESKTOP_VERSION = "0.1.1";
 
 export const MAC_DMG_FILENAME = `Contexta-${DESKTOP_VERSION}-arm64.dmg`;
 
-export const MAC_DMG_URL = `https://github.com/mohdshak/contexta/releases/latest/download/${MAC_DMG_FILENAME}`;
+export const MAC_DMG_URL = "/api/desktop/download";
 
 export const RELEASES_URL = "https://github.com/mohdshak/contexta/releases/latest";
 

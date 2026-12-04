@@ -7,19 +7,21 @@ import {
   desktopCapturer,
   globalShortcut,
   ipcMain,
+  net,
   screen,
   shell,
   systemPreferences,
 } from "electron";
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createContextaTrayIcon } from "./trayIcon";
 
 const execFileAsync = promisify(execFile);
 
-const NATIVE_SHELL_VERSION = "0.1.0";
+const NATIVE_SHELL_VERSION = "0.1.1";
 const PROTOCOL_SCHEME = "contexta";
 const GLOBAL_HOTKEY = "CommandOrControl+Shift+Space";
 const CLIPBOARD_PROBE_SENTINEL = "__CONTEXTA_CLIPBOARD_PROBE__";
@@ -62,6 +64,208 @@ let suppressClipboardUntil = 0;
 let autoDetectEnabled = false;
 let watcherProcess: ChildProcess | null = null;
 let clipboardPollTimer: NodeJS.Timeout | null = null;
+let updateInProgress = false;
+
+type AppUpdateProgressEvent = {
+  stage: "downloading" | "mounting" | "installing" | "error";
+  percent?: number;
+  message: string;
+};
+
+function broadcastUpdateProgress(payload: AppUpdateProgressEvent) {
+  mainWindow?.webContents.send("contexta:update-progress", payload);
+  workspaceWindow?.webContents.send("contexta:update-progress", payload);
+}
+
+async function downloadAndInstallAppUpdate(
+  rawUrl: string
+): Promise<
+  | { ok: true; mode: "self_updating" | "opened_installer" }
+  | { ok: false; error: string }
+> {
+  if (updateInProgress) {
+    return { ok: false, error: "An update is already in progress." };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { ok: false, error: "Invalid update download URL." };
+  }
+
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { ok: false, error: "Unsupported update download URL protocol." };
+  }
+
+  updateInProgress = true;
+  try {
+    broadcastUpdateProgress({
+      stage: "downloading",
+      percent: 0,
+      message: "Downloading Contexta update...",
+    });
+
+    const response = await net.fetch(parsed.toString());
+    if (!response.ok || !response.body) {
+      throw new Error(`Update download failed (HTTP ${response.status}).`);
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("text/html")) {
+      throw new Error(
+        "Update asset returned an HTML page (repository may be private without a release token)."
+      );
+    }
+
+    const totalBytes = Number(response.headers.get("content-length") || "0");
+    const tmpDmgPath = path.join(os.tmpdir(), `Contexta-update-${Date.now()}.dmg`);
+    const fileStream = fs.createWriteStream(tmpDmgPath);
+    const reader = response.body.getReader();
+
+    let downloaded = 0;
+    let lastEmitAt = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          downloaded += value.byteLength;
+          await new Promise<void>((resolve, reject) => {
+            fileStream.write(Buffer.from(value), (err) => (err ? reject(err) : resolve()));
+          });
+          const now = Date.now();
+          if (now - lastEmitAt > 180) {
+            lastEmitAt = now;
+            const percent =
+              totalBytes > 0 ? Math.min(99, Math.round((downloaded / totalBytes) * 100)) : undefined;
+            broadcastUpdateProgress({
+              stage: "downloading",
+              percent,
+              message:
+                typeof percent === "number"
+                  ? `Downloading update (${percent}%)...`
+                  : `Downloading update (${Math.round(downloaded / (1024 * 1024))} MB)...`,
+            });
+          }
+        }
+      }
+    } finally {
+      await new Promise<void>((resolve) => fileStream.end(() => resolve()));
+    }
+
+    const installedAppPath = path.resolve(app.getPath("exe"), "../../..");
+    const canSelfReplaceMac =
+      process.platform === "darwin" &&
+      app.isPackaged &&
+      installedAppPath.endsWith(".app") &&
+      !installedAppPath.startsWith("/Volumes/");
+
+    if (!canSelfReplaceMac) {
+      const downloadsDir = app.getPath("downloads");
+      const fallbackDest = path.join(downloadsDir, "Contexta-latest.dmg");
+      fs.copyFileSync(tmpDmgPath, fallbackDest);
+      fs.rmSync(tmpDmgPath, { force: true });
+      void shell.openPath(fallbackDest);
+      return { ok: true, mode: "opened_installer" };
+    }
+
+    try {
+      fs.accessSync(path.dirname(installedAppPath), fs.constants.W_OK);
+    } catch {
+      const fallbackDest = path.join(app.getPath("downloads"), "Contexta-latest.dmg");
+      fs.copyFileSync(tmpDmgPath, fallbackDest);
+      fs.rmSync(tmpDmgPath, { force: true });
+      void shell.openPath(fallbackDest);
+      return { ok: true, mode: "opened_installer" };
+    }
+
+    broadcastUpdateProgress({
+      stage: "mounting",
+      percent: 100,
+      message: "Verifying installer package...",
+    });
+
+    const mountDir = fs.mkdtempSync(path.join(os.tmpdir(), "contexta-mnt-"));
+    await execFileAsync("hdiutil", [
+      "attach",
+      tmpDmgPath,
+      "-nobrowse",
+      "-readonly",
+      "-mountpoint",
+      mountDir,
+    ]);
+
+    const mountedAppPath = path.join(mountDir, "Contexta.app");
+    if (!fs.existsSync(mountedAppPath)) {
+      await execFileAsync("hdiutil", ["detach", mountDir, "-force"]).catch(() => {});
+      throw new Error("Contexta.app was not found inside the downloaded disk image.");
+    }
+
+    broadcastUpdateProgress({
+      stage: "installing",
+      percent: 100,
+      message: "Installing update and restarting Contexta...",
+    });
+
+    const scriptPath = path.join(os.tmpdir(), `contexta-update-${Date.now()}.sh`);
+    const scriptBody = [
+      "#!/bin/sh",
+      'PID="$1"',
+      'SRC_APP="$2"',
+      'DST_APP="$3"',
+      'MNT_DIR="$4"',
+      'DMG_FILE="$5"',
+      'SELF_SCRIPT="$6"',
+      'BAK_APP="${DST_APP}.backup"',
+      'while kill -0 "$PID" 2>/dev/null; do sleep 0.2; done',
+      'rm -rf "$BAK_APP"',
+      'if [ -d "$DST_APP" ]; then mv "$DST_APP" "$BAK_APP"; fi',
+      'if ditto "$SRC_APP" "$DST_APP"; then',
+      '  rm -rf "$BAK_APP"',
+      '  xattr -cr "$DST_APP" 2>/dev/null || true',
+      '  hdiutil detach "$MNT_DIR" -force 2>/dev/null || true',
+      '  rmdir "$MNT_DIR" 2>/dev/null || true',
+      '  rm -f "$DMG_FILE" "$SELF_SCRIPT"',
+      '  open -n "$DST_APP"',
+      "else",
+      '  if [ -d "$BAK_APP" ]; then mv "$BAK_APP" "$DST_APP"; fi',
+      '  hdiutil detach "$MNT_DIR" -force 2>/dev/null || true',
+      '  open "$DMG_FILE" 2>/dev/null || true',
+      '  rm -f "$SELF_SCRIPT"',
+      "fi",
+      "",
+    ].join("\n");
+
+    fs.writeFileSync(scriptPath, scriptBody, { mode: 0o700 });
+
+    const updater = spawn(
+      "/bin/sh",
+      [scriptPath, String(process.pid), mountedAppPath, installedAppPath, mountDir, tmpDmgPath, scriptPath],
+      {
+        detached: true,
+        stdio: "ignore",
+      }
+    );
+    updater.unref();
+
+    setTimeout(() => {
+      app.quit();
+    }, 250);
+
+    return { ok: true, mode: "self_updating" };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to install update.";
+    broadcastUpdateProgress({
+      stage: "error",
+      message,
+    });
+    return { ok: false, error: message };
+  } finally {
+    updateInProgress = false;
+  }
+}
 
 function getRendererEntryUrl(hashPath?: string): string | null {
   const startUrl = process.env.ELECTRON_START_URL;
@@ -1143,6 +1347,10 @@ app.whenReady().then(() => {
 
   ipcMain.handle("contexta:open-workspace", (_event, tab?: "history" | "studio") => {
     openWorkspaceWindow(tab === "studio" ? "studio" : "history");
+  });
+
+  ipcMain.handle("contexta:install-app-update", (_event, downloadUrl: string) => {
+    return downloadAndInstallAppUpdate(downloadUrl);
   });
 
   ipcMain.handle("contexta:hide-pill", () => {
