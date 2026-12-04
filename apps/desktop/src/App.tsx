@@ -119,7 +119,7 @@ function FloatingAssistant() {
   const refreshPermissions = useCallback(async () => {
     const status = await window.contexta.getPermissions();
     setPermissions(status);
-    if (status.platform === "darwin" && status.screen !== "granted") {
+    if (status.platform === "darwin" && (status.screen !== "granted" || !status.accessibility)) {
       setShowPermissions(true);
     }
   }, []);
@@ -254,6 +254,12 @@ function FloatingAssistant() {
 
     const unsubAutoStatus = window.contexta.onAutoDetectStatus?.((status) => {
       setAutoDetect(status.enabled);
+      setPermissions((prev) =>
+        prev ? { ...prev, accessibility: status.axTrusted } : prev
+      );
+      if (status.enabled && status.axTrusted) {
+        setAutoNotice(null);
+      }
     });
 
     void window.contexta.getAutoDetect?.().then((enabled) => {
@@ -935,7 +941,22 @@ function FloatingAssistant() {
           }}
           className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-2xl p-3 shadow-2xl space-y-2"
         >
-          {quickInputHint && <p className="text-[11px] text-amber-300">{quickInputHint}</p>}
+          {quickInputHint && (
+            <div className="flex items-center justify-between gap-2 text-[11px] text-amber-300">
+              <span>{quickInputHint}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuickInput(false);
+                  setShowPermissions(true);
+                  void window.contexta.openPermissionSettings("accessibility");
+                }}
+                className="shrink-0 rounded-lg bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-200 hover:bg-amber-500/30 transition"
+              >
+                Enable Access
+              </button>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <input
               type="text"

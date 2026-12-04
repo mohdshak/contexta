@@ -4,7 +4,7 @@ import { corsPreflightResponse } from "@/lib/cors";
 export const dynamic = "force-dynamic";
 
 const FALLBACK_DMG_URL =
-  "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.1-arm64.dmg";
+  "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.2-arm64.dmg";
 
 export function OPTIONS() {
   return corsPreflightResponse();

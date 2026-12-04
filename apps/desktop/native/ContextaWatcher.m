@@ -41,6 +41,14 @@ static id copyAxAttr(AXUIElementRef el, CFStringRef attr) {
   return CFBridgingRelease(val);
 }
 
+static NSString *copyAxStringAttr(AXUIElementRef el, CFStringRef attr) {
+  id obj = copyAxAttr(el, attr);
+  if (![obj isKindOfClass:[NSString class]]) return nil;
+  NSString *trimmed =
+      [(NSString *)obj stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  return trimmed.length > 0 ? trimmed : nil;
+}
+
 static void ensureAppAxEnabled(pid_t pid) {
   if (pid <= 0 || pid == gIgnorePid) return;
   if (!gAxEnabledPids) gAxEnabledPids = [NSMutableSet set];
@@ -57,9 +65,11 @@ static void ensureAppAxEnabled(pid_t pid) {
 
 static BOOL looksLikeHttpUrl(NSString *raw) {
   if (!raw) return NO;
-  NSString *trimmed = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  NSString *trimmed =
+      [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
   if (trimmed.length < 8 || trimmed.length > 2048) return NO;
-  if ([trimmed rangeOfCharacterFromSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].location != NSNotFound) {
+  if ([trimmed rangeOfCharacterFromSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].location !=
+      NSNotFound) {
     return NO;
   }
   NSString *lower = [trimmed lowercaseString];
@@ -74,7 +84,8 @@ static NSString *extractUrlString(id rawUrl) {
   }
   if ([rawUrl isKindOfClass:[NSString class]]) {
     return looksLikeHttpUrl((NSString *)rawUrl)
-               ? [(NSString *)rawUrl stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+               ? [(NSString *)rawUrl
+                     stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
                : nil;
   }
   return nil;
@@ -84,10 +95,12 @@ static BOOL getAxFrame(AXUIElementRef el, CGRect *outRect) {
   if (!el || !outRect) return NO;
   CFTypeRef posRef = NULL;
   CFTypeRef sizeRef = NULL;
-  if (AXUIElementCopyAttributeValue(el, kAXPositionAttribute, &posRef) != kAXErrorSuccess || !posRef) {
+  if (AXUIElementCopyAttributeValue(el, kAXPositionAttribute, &posRef) != kAXErrorSuccess ||
+      !posRef) {
     return NO;
   }
-  if (AXUIElementCopyAttributeValue(el, kAXSizeAttribute, &sizeRef) != kAXErrorSuccess || !sizeRef) {
+  if (AXUIElementCopyAttributeValue(el, kAXSizeAttribute, &sizeRef) != kAXErrorSuccess ||
+      !sizeRef) {
     CFRelease(posRef);
     return NO;
   }
@@ -105,13 +118,82 @@ static BOOL getAxFrame(AXUIElementRef el, CGRect *outRect) {
 static CGFloat primaryScreenHeight(void) {
   NSArray<NSScreen *> *screens = [NSScreen screens];
   if (screens.count == 0) return 0;
-  // Screen 0 in AppKit [NSScreen screens] is always the primary screen with global (0,0).
   return screens[0].frame.size.height;
 }
 
 static CGPoint appKitPointToTopLeftGlobal(NSPoint pt) {
   CGFloat h = primaryScreenHeight();
   return CGPointMake(pt.x, h - pt.y);
+}
+
+static BOOL isIgnoredUiChromeRole(NSString *role, NSString *subrole) {
+  if ([subrole isEqualToString:@"AXSecureTextField"]) return YES;
+  static NSSet<NSString *> *ignoredRoles = nil;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    ignoredRoles = [NSSet setWithArray:@[
+      @"AXButton",
+      @"AXPopUpButton",
+      @"AXTabButton",
+      @"AXMenuButton",
+      @"AXMenuItem",
+      @"AXMenuBarItem",
+      @"AXMenu",
+      @"AXMenuBar",
+      @"AXToolbar",
+      @"AXCheckBox",
+      @"AXRadioButton",
+      @"AXSlider",
+      @"AXIncrementor",
+      @"AXScrollBar",
+      @"AXSplitter",
+      @"AXCloseButton",
+      @"AXMinimizeButton",
+      @"AXZoomButton",
+      @"AXFullScreenButton",
+    ]];
+  });
+  return [ignoredRoles containsObject:role];
+}
+
+static NSString *readLineAtCaretInTextArea(AXUIElementRef el) {
+  CFTypeRef rangeRef = NULL;
+  if (AXUIElementCopyAttributeValue(el, kAXSelectedTextRangeAttribute, &rangeRef) !=
+          kAXErrorSuccess ||
+      !rangeRef) {
+    return nil;
+  }
+  CFRange selRange = CFRangeMake(0, 0);
+  BOOL okRange = AXValueGetValue((AXValueRef)rangeRef, kAXValueTypeCFRange, &selRange);
+  CFRelease(rangeRef);
+  if (!okRange || selRange.location == kCFNotFound) return nil;
+
+  CFTypeRef lineNumRef = NULL;
+  NSNumber *idxNum = @(selRange.location);
+  if (AXUIElementCopyParameterizedAttributeValue(el, kAXLineForIndexParameterizedAttribute,
+                                                 (__bridge CFTypeRef)idxNum,
+                                                 &lineNumRef) != kAXErrorSuccess ||
+      !lineNumRef) {
+    return nil;
+  }
+
+  CFTypeRef lineRangeRef = NULL;
+  AXError errRange = AXUIElementCopyParameterizedAttributeValue(
+      el, kAXRangeForLineParameterizedAttribute, lineNumRef, &lineRangeRef);
+  CFRelease(lineNumRef);
+  if (errRange != kAXErrorSuccess || !lineRangeRef) return nil;
+
+  CFTypeRef lineStrRef = NULL;
+  AXError errStr = AXUIElementCopyParameterizedAttributeValue(
+      el, kAXStringForRangeParameterizedAttribute, lineRangeRef, &lineStrRef);
+  CFRelease(lineRangeRef);
+  if (errStr != kAXErrorSuccess || !lineStrRef) return nil;
+
+  id strObj = CFBridgingRelease(lineStrRef);
+  if (![strObj isKindOfClass:[NSString class]]) return nil;
+  NSString *trimmed =
+      [(NSString *)strObj stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  return trimmed.length >= 2 ? trimmed : nil;
 }
 
 static NSString *readFocusedSelectedText(void) {
@@ -129,13 +211,25 @@ static NSString *readFocusedSelectedText(void) {
   if (err != kAXErrorSuccess || !focusedRef) return nil;
 
   AXUIElementRef focusedEl = (AXUIElementRef)focusedRef;
-  id selected = copyAxAttr(focusedEl, kAXSelectedTextAttribute);
+  NSString *subrole = copyAxStringAttr(focusedEl, kAXSubroleAttribute) ?: @"";
+  if ([subrole isEqualToString:@"AXSecureTextField"]) {
+    CFRelease(focusedEl);
+    return nil;
+  }
+
+  NSString *selected = copyAxStringAttr(focusedEl, kAXSelectedTextAttribute);
   CFRelease(focusedEl);
 
-  if (![selected isKindOfClass:[NSString class]]) return nil;
-  NSString *trimmed = [(NSString *)selected stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-  if (trimmed.length < 2) return nil;
-  return trimmed;
+  if (!selected || selected.length < 2 || selected.length > 12000) return nil;
+  return selected;
+}
+
+static NSDictionary *classifyTextOrUrl(NSString *text) {
+  if (!text || text.length < 2 || text.length > 12000) return nil;
+  if (looksLikeHttpUrl(text)) {
+    return @{@"type" : @"url", @"url" : text};
+  }
+  return @{@"type" : @"text", @"content" : text};
 }
 
 static NSDictionary *inspectElementAtGlobalPoint(CGPoint pt) {
@@ -147,42 +241,50 @@ static NSDictionary *inspectElementAtGlobalPoint(CGPoint pt) {
   CFRelease(sys);
   if (err != kAXErrorSuccess || !hit) return nil;
 
-  AXUIElementRef current = hit;
-  CFRetain(current);
-  CFRelease(hit);
-
   pid_t hitPid = 0;
-  AXUIElementGetPid(current, &hitPid);
+  AXUIElementGetPid(hit, &hitPid);
   if (hitPid == gIgnorePid) {
-    CFRelease(current);
+    CFRelease(hit);
     return nil;
   }
 
-  NSRunningApplication *owner = [NSRunningApplication runningApplicationWithProcessIdentifier:hitPid];
+  ensureAppAxEnabled(hitPid);
+
+  NSRunningApplication *owner =
+      [NSRunningApplication runningApplicationWithProcessIdentifier:hitPid];
   NSString *bundleId = owner.bundleIdentifier ?: @"";
   if ([bundleId isEqualToString:@"com.apple.dock"] ||
       [bundleId isEqualToString:@"com.apple.controlcenter"] ||
       [bundleId isEqualToString:@"com.apple.notificationcenterui"]) {
-    CFRelease(current);
+    CFRelease(hit);
     return nil;
   }
 
+  AXUIElementRef current = hit;
+  CFRetain(current);
+  CFRelease(hit);
+
   NSDictionary *found = nil;
   for (int depth = 0; depth < 4 && current; depth++) {
-    id roleObj = copyAxAttr(current, kAXRoleAttribute);
-    NSString *role = [roleObj isKindOfClass:[NSString class]] ? (NSString *)roleObj : @"";
+    NSString *role = copyAxStringAttr(current, kAXRoleAttribute) ?: @"";
+    NSString *subrole = copyAxStringAttr(current, kAXSubroleAttribute) ?: @"";
+
+    if ([subrole isEqualToString:@"AXSecureTextField"]) {
+      break;
+    }
 
     if ([role isEqualToString:(__bridge NSString *)kAXImageRole]) {
       CGRect frame = CGRectZero;
       if (getAxFrame(current, &frame)) {
-        CGFloat maxScreenW = [NSScreen mainScreen].frame.size.width;
-        CGFloat maxScreenH = [NSScreen mainScreen].frame.size.height;
+        CGFloat maxScreenW = [NSScreen screens][0].frame.size.width;
+        CGFloat maxScreenH = [NSScreen screens][0].frame.size.height;
         BOOL reasonableSize = (frame.size.width >= 44.0 && frame.size.height >= 44.0);
         BOOL notWholeDesktop =
-            !(frame.size.width >= maxScreenW * 0.96 && frame.size.height >= maxScreenH * 0.96);
+            !(frame.size.width >= maxScreenW * 0.94 && frame.size.height >= maxScreenH * 0.94);
         if (reasonableSize && notWholeDesktop) {
-          id titleObj = copyAxAttr(current, kAXDescriptionAttribute) ?: copyAxAttr(current, kAXTitleAttribute);
-          NSString *title = [titleObj isKindOfClass:[NSString class]] ? (NSString *)titleObj : @"";
+          NSString *title = copyAxStringAttr(current, kAXDescriptionAttribute) ?:
+                            copyAxStringAttr(current, kAXTitleAttribute) ?:
+                            @"";
           found = @{
             @"type" : @"image",
             @"x" : @(round(frame.origin.x)),
@@ -200,16 +302,45 @@ static NSDictionary *inspectElementAtGlobalPoint(CGPoint pt) {
       id urlAttr = copyAxAttr(current, kAXURLAttribute);
       NSString *urlStr = extractUrlString(urlAttr);
       if (urlStr) {
-        found = @{
-          @"type" : @"url",
-          @"url" : urlStr,
-        };
+        found = @{@"type" : @"url", @"url" : urlStr};
         break;
+      }
+      NSString *linkText = copyAxStringAttr(current, kAXTitleAttribute) ?:
+                           copyAxStringAttr(current, kAXDescriptionAttribute) ?:
+                           copyAxStringAttr(current, kAXValueAttribute);
+      found = classifyTextOrUrl(linkText);
+      if (found) break;
+    }
+
+    if (isIgnoredUiChromeRole(role, subrole)) {
+      break;
+    }
+
+    if (depth == 0) {
+      if ([role isEqualToString:(__bridge NSString *)kAXStaticTextRole] ||
+          [role isEqualToString:@"AXHeading"]) {
+        NSString *textVal = copyAxStringAttr(current, kAXValueAttribute) ?:
+                            copyAxStringAttr(current, kAXTitleAttribute) ?:
+                            copyAxStringAttr(current, kAXDescriptionAttribute);
+        found = classifyTextOrUrl(textVal);
+        if (found) break;
+      } else if ([role isEqualToString:(__bridge NSString *)kAXTextFieldRole] ||
+                 [role isEqualToString:(__bridge NSString *)kAXComboBoxRole]) {
+        NSString *fieldVal = copyAxStringAttr(current, kAXValueAttribute);
+        if (looksLikeHttpUrl(fieldVal)) {
+          found = @{@"type" : @"url", @"url" : fieldVal};
+          break;
+        }
+      } else if ([role isEqualToString:(__bridge NSString *)kAXTextAreaRole]) {
+        NSString *lineText = readLineAtCaretInTextArea(current);
+        found = classifyTextOrUrl(lineText);
+        if (found) break;
       }
     }
 
     CFTypeRef parentRef = NULL;
-    if (AXUIElementCopyAttributeValue(current, kAXParentAttribute, &parentRef) != kAXErrorSuccess || !parentRef) {
+    if (AXUIElementCopyAttributeValue(current, kAXParentAttribute, &parentRef) != kAXErrorSuccess ||
+        !parentRef) {
       break;
     }
     CFRelease(current);
@@ -251,14 +382,12 @@ static void handleSettledInteraction(BOOL checkClickTarget, NSPoint appKitMouseL
   if (selected) {
     if (![selected isEqualToString:gLastSelectedText]) {
       gLastSelectedText = selected;
-      if (looksLikeHttpUrl(selected)) {
-        emitDebounced(@{@"type" : @"url", @"url" : selected},
-                      [NSString stringWithFormat:@"url:%@", selected]);
-      } else {
-        emitDebounced(@{@"type" : @"text", @"content" : selected},
-                      [NSString stringWithFormat:@"text:%@", selected]);
+      NSDictionary *payload = classifyTextOrUrl(selected);
+      if (payload) {
+        NSString *sig = [NSString stringWithFormat:@"sel:%@", selected];
+        emitDebounced(payload, sig);
+        return;
       }
-      return;
     }
   } else {
     gLastSelectedText = @"";
@@ -275,6 +404,8 @@ static void handleSettledInteraction(BOOL checkClickTarget, NSPoint appKitMouseL
         emitDebounced(target, sig);
       } else if ([type isEqualToString:@"url"]) {
         emitDebounced(target, [NSString stringWithFormat:@"url:%@", target[@"url"]]);
+      } else if ([type isEqualToString:@"text"]) {
+        emitDebounced(target, [NSString stringWithFormat:@"click-text:%@", target[@"content"]]);
       }
     }
   }
@@ -315,12 +446,11 @@ int main(int argc, const char *argv[]) {
         return 0;
       }
       NSString *selected = readFocusedSelectedText();
-      if (selected) {
-        if (looksLikeHttpUrl(selected)) {
-          emitJson(@{@"ok" : @YES, @"type" : @"url", @"url" : selected});
-        } else {
-          emitJson(@{@"ok" : @YES, @"type" : @"text", @"content" : selected});
-        }
+      NSDictionary *payload = classifyTextOrUrl(selected);
+      if (payload) {
+        NSMutableDictionary *out = [payload mutableCopy];
+        out[@"ok"] = @YES;
+        emitJson(out);
       } else {
         emitJson(@{@"ok" : @NO, @"reason" : @"NO_SELECTION"});
       }

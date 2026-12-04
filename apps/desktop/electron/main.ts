@@ -21,7 +21,7 @@ import { createContextaTrayIcon } from "./trayIcon";
 
 const execFileAsync = promisify(execFile);
 
-const NATIVE_SHELL_VERSION = "0.1.1";
+const NATIVE_SHELL_VERSION = "0.1.2";
 const PROTOCOL_SCHEME = "contexta";
 const GLOBAL_HOTKEY = "CommandOrControl+Shift+Space";
 const CLIPBOARD_PROBE_SENTINEL = "__CONTEXTA_CLIPBOARD_PROBE__";
@@ -61,10 +61,39 @@ let lastClipboardImageSig = "";
 let dismissedClipboardSig = "";
 let lastClipboardText = "";
 let suppressClipboardUntil = 0;
-let autoDetectEnabled = false;
+let autoDetectEnabled = true;
 let watcherProcess: ChildProcess | null = null;
 let clipboardPollTimer: NodeJS.Timeout | null = null;
 let updateInProgress = false;
+
+function getPrefsPath(): string {
+  return path.join(app.getPath("userData"), "contexta-prefs.json");
+}
+
+function loadAutoDetectPref(): boolean {
+  try {
+    const raw = fs.readFileSync(getPrefsPath(), "utf8");
+    const parsed = JSON.parse(raw) as { autoDetectEnabled?: unknown };
+    if (typeof parsed.autoDetectEnabled === "boolean") {
+      return parsed.autoDetectEnabled;
+    }
+  } catch {
+    // Default to true on first launch.
+  }
+  return true;
+}
+
+function saveAutoDetectPref(enabled: boolean) {
+  try {
+    fs.writeFileSync(
+      getPrefsPath(),
+      JSON.stringify({ autoDetectEnabled: enabled }, null, 2),
+      "utf8"
+    );
+  } catch {
+    // Ignore non-fatal preference write failure.
+  }
+}
 
 type AppUpdateProgressEvent = {
   stage: "downloading" | "mounting" | "installing" | "error";
@@ -879,6 +908,7 @@ function startAutoWatcher() {
       try {
         const msg = JSON.parse(trimmedLine) as {
           type?: string;
+          axTrusted?: number | boolean;
           content?: string;
           url?: string;
           x?: number;
@@ -886,6 +916,16 @@ function startAutoWatcher() {
           width?: number;
           height?: number;
         };
+
+        if (msg.type === "ready") {
+          const trusted = Boolean(msg.axTrusted);
+          mainWindow?.webContents.send("contexta:auto-detect-status", {
+            enabled: autoDetectEnabled,
+            axTrusted: trusted,
+          });
+          continue;
+        }
+
         if (!autoDetectEnabled) continue;
 
         if (msg.type === "url" && msg.url) {
@@ -924,6 +964,7 @@ function startAutoWatcher() {
 
 function setAutoDetectMode(enabled: boolean) {
   autoDetectEnabled = enabled;
+  saveAutoDetectPref(enabled);
   if (enabled) {
     syncClipboardBaselines();
     startAutoWatcher();
@@ -1172,14 +1213,46 @@ app.whenReady().then(() => {
     app.setAsDefaultProtocolClient(PROTOCOL_SCHEME);
   }
 
+  autoDetectEnabled = loadAutoDetectPref();
+  syncClipboardBaselines();
+
   mainWindow = createMainWindow();
   setupTray();
+
+  if (autoDetectEnabled) {
+    startAutoWatcher();
+  }
+
+  mainWindow.webContents.on("did-finish-load", () => {
+    const axTrusted =
+      process.platform === "darwin"
+        ? systemPreferences.isTrustedAccessibilityClient(false)
+        : true;
+    mainWindow?.webContents.send("contexta:auto-detect-status", {
+      enabled: autoDetectEnabled,
+      axTrusted,
+    });
+  });
 
   globalShortcut.register(GLOBAL_HOTKEY, () => {
     void performSmartCapture(false);
   });
 
-  clipboardPollTimer = setInterval(checkClipboardUpdates, 750);
+  clipboardPollTimer = setInterval(() => {
+    if (
+      autoDetectEnabled &&
+      !watcherProcess &&
+      process.platform === "darwin" &&
+      systemPreferences.isTrustedAccessibilityClient(false)
+    ) {
+      startAutoWatcher();
+      mainWindow?.webContents.send("contexta:auto-detect-status", {
+        enabled: true,
+        axTrusted: true,
+      });
+    }
+    checkClipboardUpdates();
+  }, 750);
 
   ipcMain.handle("contexta:get-app-info", () => ({
     shellVersion: NATIVE_SHELL_VERSION,

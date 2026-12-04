@@ -72,8 +72,8 @@ export function PermissionCard({ permissions, onRecheck, onClose }: PermissionCa
             </div>
             <p className="text-[11px] text-slate-400">
               {accessibilityGranted
-                ? "Enabled — detects highlighted text, URLs, and clicked images automatically."
-                : "Enable once so Contexta auto-detects text selections, links, and clicked images."}
+                ? "Enabled — detects clicked text, URLs, highlights, and clicked images automatically."
+                : "Required for auto-detecting clicks & text selections. After updating Contexta, remove (-) and re-add Contexta if already listed."}
             </p>
           </div>
           {!accessibilityGranted && (
