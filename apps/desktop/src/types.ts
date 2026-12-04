@@ -84,7 +84,9 @@ export interface ContextaDesktopAPI {
     bytes: number;
   }) => Promise<void>;
   cancelRegionCrop: () => Promise<void>;
-  captureFullScreen: () => Promise<CropSnapshotPayload>;
+  captureFullScreen: () => Promise<
+    ({ ok: true } & CropSnapshotPayload) | { ok: false; error: string }
+  >;
   readClipboardText: () => Promise<string>;
   readClipboardImage: () => Promise<{ dataUrl: string; width: number; height: number } | null>;
   dismissClipboardImage: () => Promise<void>;

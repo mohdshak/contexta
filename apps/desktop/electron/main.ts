@@ -117,7 +117,7 @@ function createMainWindow(): BrowserWindow {
 
   if (process.platform === "darwin") {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    win.setAlwaysOnTop(true, "floating");
+    win.setAlwaysOnTop(true, "screen-saver");
   }
 
   loadRenderer(win);
@@ -271,9 +271,13 @@ async function performSmartCapture(fromPillClick = false): Promise<{
   message?: string;
 }> {
   if (fromPillClick && mainWindow && !mainWindow.isDestroyed()) {
-    // Return focus to the previously active app before simulating copy.
-    mainWindow.blur();
-    await sleep(100);
+    // Yield OS focus back to the previously frontmost app before simulating Cmd/Ctrl+C.
+    if (process.platform === "darwin") {
+      app.hide();
+    } else {
+      mainWindow.blur();
+    }
+    await sleep(160);
   }
 
   const previousText = clipboard.readText();
@@ -322,6 +326,9 @@ async function performSmartCapture(fromPillClick = false): Promise<{
     return { status: "region_started" };
   } catch (err) {
     clipboard.writeText(previousText);
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      mainWindow.show();
+    }
     const message = err instanceof Error ? err.message : "Auto-copy failed.";
     mainWindow?.webContents.send("contexta:smart-capture-fallback", {
       reason: "COPY_FAILED",
@@ -501,9 +508,17 @@ app.whenReady().then(() => {
   ipcMain.handle("contexta:capture-full-screen", async () => {
     const perms = getPermissionStatus();
     if (process.platform === "darwin" && perms.screen !== "granted") {
-      throw new Error("SCREEN_PERMISSION_REQUIRED");
+      return { ok: false as const, error: "SCREEN_PERMISSION_REQUIRED" as const };
     }
-    return captureActiveDisplayDataUrl();
+    try {
+      const snapshot = await captureActiveDisplayDataUrl();
+      return { ok: true as const, ...snapshot };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Screen capture failed.",
+      };
+    }
   });
 
   ipcMain.handle("contexta:read-clipboard-text", () => clipboard.readText());

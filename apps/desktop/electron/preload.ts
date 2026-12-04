@@ -76,8 +76,9 @@ contextBridge.exposeInMainWorld("contexta", {
   cancelRegionCrop: (): Promise<void> =>
     ipcRenderer.invoke("contexta:cancel-region-crop"),
 
-  captureFullScreen: (): Promise<CropSnapshotPayload> =>
-    ipcRenderer.invoke("contexta:capture-full-screen"),
+  captureFullScreen: (): Promise<
+    ({ ok: true } & CropSnapshotPayload) | { ok: false; error: string }
+  > => ipcRenderer.invoke("contexta:capture-full-screen"),
 
   readClipboardText: (): Promise<string> =>
     ipcRenderer.invoke("contexta:read-clipboard-text"),

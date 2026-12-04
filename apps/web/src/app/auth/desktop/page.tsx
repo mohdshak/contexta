@@ -25,7 +25,15 @@ export default function DesktopAuthPage() {
       },
     });
     if (!res.ok) {
-      throw new Error("Failed to mint desktop authentication token.");
+      const errData = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
+      throw new Error(
+        errData.message ||
+          errData.error ||
+          `Failed to mint desktop authentication token (HTTP ${res.status}).`
+      );
     }
     const data = (await res.json()) as { customToken: string };
     setStatus("Opening Contexta Desktop app...");

@@ -103,6 +103,7 @@ function FloatingAssistant() {
 
   const personaRef = useRef<PersonaId>(persona);
   personaRef.current = persona;
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
   const refreshPermissions = useCallback(async () => {
     const status = await window.contexta.getPermissions();
@@ -239,26 +240,22 @@ function FloatingAssistant() {
     };
   }, [refreshPermissions, startCaptureAnalysis]);
 
-  // Keep the frameless Electron window sized tightly to the visible UI.
+  // Keep the frameless Electron window sized to the exact rendered content height.
   useEffect(() => {
-    let width = 495;
-    let height = 74;
+    const el = contentRef.current;
+    if (!el) return;
 
-    if (capture || showPermissions) {
-      width = 495;
-      height = 585;
-    } else if (showAccountPanel) {
-      width = 495;
-      height = 240;
-    } else if (showQuickInput) {
-      width = 495;
-      height = 175;
-    } else if (clipboardImg.available || errorBanner) {
-      width = 495;
-      height = 116;
-    }
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      const targetWidth = 495;
+      const targetHeight = Math.max(58, Math.ceil(rect.height) + 4);
+      void window.contexta.resizeWindow(targetWidth, targetHeight);
+    };
 
-    void window.contexta.resizeWindow(width, height);
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [capture, showPermissions, showAccountPanel, showQuickInput, clipboardImg.available, errorBanner]);
 
   function openDesktopSignIn() {
@@ -303,8 +300,17 @@ function FloatingAssistant() {
     setErrorBanner(null);
     setBusyMode("screen");
     try {
-      const snapshot = await window.contexta.captureFullScreen();
-      const compressed = await compressImageDataUrl(snapshot.dataUrl, {
+      const res = await window.contexta.captureFullScreen();
+      if (!res.ok) {
+        if (res.error === "SCREEN_PERMISSION_REQUIRED") {
+          setShowPermissions(true);
+          setErrorBanner("Grant Screen Recording permission to capture the screen.");
+        } else {
+          setErrorBanner(res.error);
+        }
+        return;
+      }
+      const compressed = await compressImageDataUrl(res.dataUrl, {
         maxWidth: 1440,
         quality: 0.75,
       });
@@ -317,13 +323,7 @@ function FloatingAssistant() {
         bytes: compressed.bytes,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Screen capture failed.";
-      if (msg === "SCREEN_PERMISSION_REQUIRED") {
-        setShowPermissions(true);
-        setErrorBanner("Grant Screen Recording permission to capture the screen.");
-      } else {
-        setErrorBanner(msg);
-      }
+      setErrorBanner(err instanceof Error ? err.message : "Screen capture failed.");
     } finally {
       setBusyMode(null);
     }
@@ -408,7 +408,7 @@ function FloatingAssistant() {
     (permissions.screen !== "granted" || !permissions.accessibility);
 
   return (
-    <div className="w-full h-full p-2 flex flex-col items-center gap-2 bg-transparent">
+    <div ref={contentRef} className="w-full p-2 flex flex-col items-center gap-2 bg-transparent">
       {/* Always-On-Top Translucent Floating Pill */}
       <div className="drag-region flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/88 backdrop-blur-2xl px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
         <div
