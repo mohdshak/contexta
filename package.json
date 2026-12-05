@@ -6,6 +6,9 @@
     "dev:web": "npm --prefix apps/web run dev",
     "build:web": "npm --prefix apps/web run build",
     "lint:web": "npm --prefix apps/web run lint",
+    "dev:admin": "npm --prefix apps/admin run dev",
+    "build:admin": "npm --prefix apps/admin run build",
+    "lint:admin": "npm --prefix apps/admin run lint",
     "dev:desktop": "npm --prefix apps/desktop run dev",
     "build:desktop": "npm --prefix apps/desktop run build",
     "sync:desktop-ota": "npm --prefix apps/desktop run build:renderer && rm -rf apps/web/public/desktop && mkdir -p apps/web/public && cp -R apps/desktop/dist apps/web/public/desktop"
