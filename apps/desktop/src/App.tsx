@@ -790,7 +790,16 @@ function FloatingAssistant() {
         !showAccountPanel &&
         !showQuickInput && (
           <div className="no-drag flex items-center gap-2 rounded-xl border border-indigo-400/30 bg-slate-950/90 px-3 py-1.5 text-[11px] text-indigo-200 shadow-lg">
-            <span className="max-w-[430px]">{updater.updateMessage}</span>
+            <span className="max-w-[330px]">{updater.updateMessage}</span>
+            {updater.availableUpdate && (
+              <button
+                type="button"
+                onClick={() => void updater.openBrowserDownload()}
+                className="shrink-0 rounded-full bg-indigo-500 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-indigo-400 transition"
+              >
+                Open in Browser
+              </button>
+            )}
             <button
               type="button"
               onClick={updater.clearMessage}

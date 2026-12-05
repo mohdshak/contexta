@@ -72,6 +72,14 @@ export function useDesktopUpdater() {
     };
   }, [checkForUpdates]);
 
+  const openBrowserDownload = useCallback(async () => {
+    if (!availableUpdate) return;
+    await window.contexta.openExternal(availableUpdate.downloadUrl);
+    setUpdateMessage(
+      `Opened v${availableUpdate.latestShellVersion} download in your browser.`
+    );
+  }, [availableUpdate]);
+
   const installUpdate = useCallback(async () => {
     if (!availableUpdate || updating) return;
     const targetUrl = availableUpdate.apiDownloadUrl || availableUpdate.downloadUrl;
@@ -96,7 +104,10 @@ export function useDesktopUpdater() {
       const res = await window.contexta.installAppUpdate(targetUrl);
       if (!res.ok) {
         setUpdating(false);
-        setUpdateMessage(res.error);
+        const hint = res.error.includes("404")
+          ? `${res.error} (Private GitHub release — add GITHUB_RELEASES_TOKEN on Vercel or use Open in Browser.)`
+          : res.error;
+        setUpdateMessage(hint);
         return;
       }
       if (res.mode === "opened_installer") {
@@ -124,6 +135,7 @@ export function useDesktopUpdater() {
     clearMessage: () => setUpdateMessage(null),
     checkForUpdates,
     installUpdate,
+    openBrowserDownload,
   };
 }
 

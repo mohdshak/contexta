@@ -409,13 +409,24 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
       {updater.updateMessage && (
         <div className="mx-5 mt-3 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 flex items-center justify-between gap-3 text-xs text-indigo-200">
           <span>{updater.updateMessage}</span>
-          <button
-            type="button"
-            onClick={updater.clearMessage}
-            className="text-indigo-300 hover:text-white text-[11px]"
-          >
-            Dismiss
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {updater.availableUpdate && (
+              <button
+                type="button"
+                onClick={() => void updater.openBrowserDownload()}
+                className="rounded-lg border border-indigo-400/40 bg-indigo-500/20 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500/35 transition"
+              >
+                Open in Browser
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={updater.clearMessage}
+              className="text-indigo-300 hover:text-white text-[11px]"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
