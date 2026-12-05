@@ -6,11 +6,11 @@ export const dynamic = "force-dynamic";
 
 const DEFAULT_VERSION_INFO = {
   minShellVersion: "0.1.0",
-  latestShellVersion: "0.1.5",
+  latestShellVersion: "0.1.6",
   releaseNotes:
-    "Streamlined lightweight Floating Pill + full-text context for Quick AI Actions & clean action labels.",
+    "Restored full Floating Pill capture tools, dynamic pill width resizing, cache-busted OTA reloads & Tray UI refresh.",
   downloadUrl:
-    "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.5-arm64.dmg",
+    "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.6-arm64.dmg",
   apiDownloadUrl: "https://contexta-jet.vercel.app/api/desktop/download",
 };
 

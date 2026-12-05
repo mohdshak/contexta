@@ -118,6 +118,7 @@ export interface ContextaDesktopAPI {
   ) => Promise<
     { ok: true; mode: "self_updating" | "opened_installer" } | { ok: false; error: string }
   >;
+  reloadUi?: () => Promise<void>;
   hidePill: () => Promise<void>;
   showPill: () => Promise<void>;
   quitApp: () => Promise<void>;

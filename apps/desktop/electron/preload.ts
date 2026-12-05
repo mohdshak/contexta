@@ -128,6 +128,9 @@ contextBridge.exposeInMainWorld("contexta", {
     { ok: true; mode: "self_updating" | "opened_installer" } | { ok: false; error: string }
   > => ipcRenderer.invoke("contexta:install-app-update", downloadUrl),
 
+  reloadUi: (): Promise<void> =>
+    ipcRenderer.invoke("contexta:reload-ui"),
+
   hidePill: (): Promise<void> =>
     ipcRenderer.invoke("contexta:hide-pill"),
 

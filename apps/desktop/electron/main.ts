@@ -23,7 +23,7 @@ import { createContextaTrayIcon } from "./trayIcon";
 const execFileAsync = promisify(execFile);
 const nodeRequire = createRequire(__filename);
 
-const NATIVE_SHELL_VERSION = "0.1.5";
+const NATIVE_SHELL_VERSION = "0.1.6";
 const PROTOCOL_SCHEME = "contexta";
 const GLOBAL_HOTKEY = "CommandOrControl+Shift+Space";
 const CLIPBOARD_PROBE_SENTINEL = "__CONTEXTA_CLIPBOARD_PROBE__";
@@ -67,6 +67,8 @@ let autoDetectEnabled = true;
 let watcherActive = false;
 let clipboardPollTimer: NodeJS.Timeout | null = null;
 let updateInProgress = false;
+let lastOtaEtag: string | null = null;
+let lastOtaCheckAt = 0;
 
 interface ContextaNativeAddon {
   isAxTrusted: () => boolean;
@@ -358,6 +360,27 @@ function loadLocalRenderer(win: BrowserWindow, hashPath?: string) {
   void win.loadFile(indexPath, hashPath ? { hash: hashPath } : undefined);
 }
 
+function buildRemoteOtaUrl(hashPath?: string): string {
+  const sep = REMOTE_UI_URL.includes("?") ? "&" : "?";
+  const cacheBusted = `${REMOTE_UI_URL}${sep}v=${Date.now()}`;
+  return hashPath ? `${cacheBusted}#${hashPath}` : cacheBusted;
+}
+
+async function fetchRemoteOtaSignature(): Promise<string | null> {
+  try {
+    const sep = REMOTE_UI_URL.includes("?") ? "&" : "?";
+    const res = await net.fetch(`${REMOTE_UI_URL}${sep}t=${Date.now()}`, {
+      method: "HEAD",
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const etag = res.headers.get("etag") || res.headers.get("last-modified");
+    return etag || null;
+  } catch {
+    return null;
+  }
+}
+
 function loadRenderer(win: BrowserWindow, hashPath?: string, preferLocal = false) {
   const devUrl = getRendererEntryUrl(hashPath);
   if (devUrl) {
@@ -371,17 +394,75 @@ function loadRenderer(win: BrowserWindow, hashPath?: string, preferLocal = false
     return;
   }
 
-  // Option B: Load latest Desktop UI from Vercel with automatic fallback to local dist/.
+  // Option B: Load latest Desktop UI from Vercel with cache bust + automatic fallback to local dist/.
   let fellBack = false;
-  win.webContents.once("did-fail-load", (_event, errorCode) => {
+  const onFailLoad = (_event: Electron.Event, errorCode: number) => {
     if (fellBack || errorCode === -3 || win.isDestroyed()) return;
     fellBack = true;
+    win.webContents.removeListener("did-finish-load", onFinishLoad);
     loadLocalRenderer(win, hashPath);
-  });
+  };
+  const onFinishLoad = () => {
+    win.webContents.removeListener("did-fail-load", onFailLoad);
+  };
+  win.webContents.once("did-fail-load", onFailLoad);
+  win.webContents.once("did-finish-load", onFinishLoad);
 
   uiSource = "remote";
-  const remoteTarget = hashPath ? `${REMOTE_UI_URL}#${hashPath}` : REMOTE_UI_URL;
-  void win.loadURL(remoteTarget);
+  const remoteTarget = buildRemoteOtaUrl(hashPath);
+  void win.webContents.session
+    .clearCache()
+    .catch(() => {})
+    .finally(() => {
+      if (win.isDestroyed()) return;
+      void win.loadURL(remoteTarget, {
+        extraHeaders: "pragma: no-cache\nCache-Control: no-cache",
+      });
+    });
+
+  void fetchRemoteOtaSignature().then((sig) => {
+    if (sig) lastOtaEtag = sig;
+  });
+}
+
+async function reloadUiFromRemote(onlyMainIfHidden = false) {
+  const devUrl = getRendererEntryUrl();
+  if (devUrl) {
+    mainWindow?.webContents.reloadIgnoringCache();
+    workspaceWindow?.webContents.reloadIgnoringCache();
+    return;
+  }
+
+  const latestSig = await fetchRemoteOtaSignature();
+  if (latestSig) {
+    lastOtaEtag = latestSig;
+  }
+
+  if (mainWindow && !mainWindow.isDestroyed() && (!onlyMainIfHidden || !mainWindow.isVisible())) {
+    loadRenderer(mainWindow);
+  }
+  if (!onlyMainIfHidden && workspaceWindow && !workspaceWindow.isDestroyed()) {
+    loadRenderer(workspaceWindow, "/workspace");
+  }
+}
+
+async function checkAndRefreshStaleOtaOnHide() {
+  const now = Date.now();
+  if (now - lastOtaCheckAt < 60_000) return;
+  lastOtaCheckAt = now;
+
+  const latestSig = await fetchRemoteOtaSignature();
+  if (!latestSig) return;
+  if (!lastOtaEtag) {
+    lastOtaEtag = latestSig;
+    return;
+  }
+  if (latestSig !== lastOtaEtag) {
+    lastOtaEtag = latestSig;
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      loadRenderer(mainWindow);
+    }
+  }
 }
 
 function getPermissionStatus(): PermissionStatus {
@@ -443,6 +524,10 @@ function createMainWindow(): BrowserWindow {
   }
 
   loadRenderer(win);
+
+  win.on("hide", () => {
+    void checkAndRefreshStaleOtaOnHide();
+  });
 
   win.on("closed", () => {
     mainWindow = null;
@@ -530,6 +615,10 @@ function setupTray() {
     {
       label: "Open Workspace (History & Studio)",
       click: () => openWorkspaceWindow("history"),
+    },
+    {
+      label: "Reload Latest UI",
+      click: () => void reloadUiFromRemote(false),
     },
     { type: "separator" },
     {
@@ -1392,7 +1481,13 @@ app.whenReady().then(() => {
     nextX = Math.max(workArea.x + 12, nextX);
     nextY = Math.max(workArea.y + 12, nextY);
 
+    if (process.platform === "darwin") {
+      mainWindow.setResizable(true);
+    }
     mainWindow.setBounds({ x: nextX, y: nextY, width: clampedW, height: clampedH });
+    if (process.platform === "darwin") {
+      mainWindow.setResizable(false);
+    }
   });
 
   ipcMain.handle("contexta:smart-capture", async (_event, fromPillClick = true) => {
@@ -1492,6 +1587,10 @@ app.whenReady().then(() => {
 
   ipcMain.handle("contexta:install-app-update", (_event, downloadUrl: string) => {
     return downloadAndInstallAppUpdate(downloadUrl);
+  });
+
+  ipcMain.handle("contexta:reload-ui", async () => {
+    await reloadUiFromRemote(false);
   });
 
   ipcMain.handle("contexta:hide-pill", () => {

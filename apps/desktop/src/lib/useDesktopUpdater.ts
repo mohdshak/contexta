@@ -19,6 +19,32 @@ function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+function getRunningScriptAsset(): string | null {
+  if (typeof document === "undefined") return null;
+  for (const s of Array.from(document.scripts)) {
+    const match = s.src.match(/assets\/(index-[^"']+\.js)/);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+async function hasNewerRemoteOtaBundle(): Promise<boolean> {
+  try {
+    const res = await fetch(`https://contexta-jet.vercel.app/desktop/index.html?t=${Date.now()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const html = await res.text();
+    const remoteMatch = html.match(/assets\/(index-[^"']+\.js)/);
+    const remoteAsset = remoteMatch?.[1];
+    if (!remoteAsset) return false;
+    const runningAsset = getRunningScriptAsset();
+    return Boolean(runningAsset && runningAsset !== remoteAsset);
+  } catch {
+    return false;
+  }
+}
+
 export function useDesktopUpdater() {
   const [shellVersion, setShellVersion] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<DesktopVersionInfo | null>(null);
@@ -32,11 +58,27 @@ export function useDesktopUpdater() {
     setChecking(true);
     if (manual) setUpdateMessage(null);
     try {
-      const [info, remote] = await Promise.all([
+      const [info, remote, otaChanged] = await Promise.all([
         window.contexta.getAppInfo(),
         fetchDesktopVersionInfo(),
+        manual ? hasNewerRemoteOtaBundle() : Promise.resolve(false),
       ]);
       setShellVersion(info.shellVersion);
+
+      if (manual && (otaChanged || info.uiSource === "local")) {
+        if (typeof window.contexta.reloadUi === "function") {
+          setUpdateMessage("Refreshing latest pill UI...");
+          await window.contexta.reloadUi();
+          return;
+        }
+        if (window.location.protocol.startsWith("http")) {
+          const hash = window.location.hash || "";
+          window.location.replace(
+            `https://contexta-jet.vercel.app/desktop/index.html?v=${Date.now()}${hash}`
+          );
+          return;
+        }
+      }
 
       if (remote && compareSemver(remote.latestShellVersion, info.shellVersion) > 0) {
         setAvailableUpdate(remote);
