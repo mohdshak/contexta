@@ -117,6 +117,7 @@ function FloatingAssistant() {
   const personaRef = useRef<PersonaId>(persona);
   personaRef.current = persona;
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLDivElement | null>(null);
 
   const refreshPermissions = useCallback(async () => {
     const status = await window.contexta.getPermissions();
@@ -360,6 +361,7 @@ function FloatingAssistant() {
 
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
+      const pillWidth = pillRef.current?.getBoundingClientRect().width ?? 510;
       const expanded = Boolean(
         capture ||
           pendingAutoCapture ||
@@ -368,7 +370,7 @@ function FloatingAssistant() {
           showQuickInput ||
           errorBanner
       );
-      const targetWidth = expanded ? 560 : 475;
+      const targetWidth = Math.max(Math.ceil(pillWidth) + 28, expanded ? 560 : 510);
       const targetHeight = Math.max(58, Math.ceil(rect.height) + 4);
       void window.contexta.resizeWindow(targetWidth, targetHeight);
     };
@@ -601,7 +603,10 @@ function FloatingAssistant() {
   return (
     <div ref={contentRef} className="w-full p-2 flex flex-col items-center gap-2 bg-transparent">
       {/* Always-On-Top Translucent Floating Pill */}
-      <div className="drag-region flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/88 backdrop-blur-2xl px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
+      <div
+        ref={pillRef}
+        className="drag-region flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/88 backdrop-blur-2xl px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
+      >
         <div
           className="flex items-center gap-1 pl-1 pr-1 text-slate-400 cursor-grab active:cursor-grabbing"
           title="Drag Contexta pill"
@@ -644,12 +649,41 @@ function FloatingAssistant() {
 
         <button
           type="button"
+          onClick={() => {
+            setCapture(null);
+            setShowPermissions(false);
+            setShowAccountPanel(false);
+            setQuickInputHint(null);
+            setShowQuickInput((v) => !v);
+          }}
+          className={`no-drag rounded-full p-1.5 transition ${
+            showQuickInput
+              ? "bg-white/15 text-white"
+              : "text-slate-300 hover:bg-white/10 hover:text-white"
+          }`}
+          title="Paste URL or text"
+        >
+          <Link2 className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
           onClick={() => void handleRegionCrop()}
           disabled={busyMode !== null}
           className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
           title="Crop screen region"
         >
           <Crop className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleFullScreen()}
+          disabled={busyMode !== null}
+          className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
+          title="Capture full screen"
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
         </button>
 
         <button
@@ -939,44 +973,6 @@ function FloatingAssistant() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-white/10">
-            <button
-              type="button"
-              onClick={() => {
-                setShowAccountPanel(false);
-                setQuickInputHint(null);
-                setShowQuickInput(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 transition"
-            >
-              <Link2 className="h-3 w-3 text-indigo-300" />
-              Paste Text / URL
-            </button>
-            <button
-              type="button"
-              disabled={busyMode !== null}
-              onClick={() => {
-                setShowAccountPanel(false);
-                void handleFullScreen();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50 transition"
-            >
-              <Maximize2 className="h-3 w-3 text-purple-300" />
-              Full Screen
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowAccountPanel(false);
-                setShowPermissions(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 transition"
-            >
-              <ShieldAlert className={`h-3 w-3 ${needsAttention ? "text-amber-400" : "text-emerald-400"}`} />
-              Permissions
-            </button>
-          </div>
-
           {!user ? (
             <DesktopSignInForm compact onSuccess={() => setShowAccountPanel(false)} />
           ) : (
@@ -1012,6 +1008,19 @@ function FloatingAssistant() {
               >
                 <Sliders className="h-3.5 w-3.5" />
                 Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAccountPanel(false);
+                  setShowPermissions(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition"
+              >
+                <ShieldAlert
+                  className={`h-3.5 w-3.5 ${needsAttention ? "text-amber-400" : "text-emerald-400"}`}
+                />
+                Permissions
               </button>
               <button
                 type="button"

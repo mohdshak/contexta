@@ -412,7 +412,7 @@ function getPermissionStatus(): PermissionStatus {
 
 function createMainWindow(): BrowserWindow {
   const primaryWorkArea = screen.getPrimaryDisplay().workArea;
-  const initialWidth = 475;
+  const initialWidth = 540;
   const initialHeight = 76;
   const x = Math.round(primaryWorkArea.x + (primaryWorkArea.width - initialWidth) / 2);
   const y = Math.round(primaryWorkArea.y + 28);
