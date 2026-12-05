@@ -112,14 +112,6 @@ export default function HomePage() {
               <UserPlus className="h-3.5 w-3.5" />
               Get Started
             </Link>
-            <a
-              href={MAC_DMG_URL}
-              download={MAC_DMG_FILENAME}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download .dmg
-            </a>
           </div>
         </div>
       </header>
@@ -135,7 +127,7 @@ export default function HomePage() {
 
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-4 py-1.5 text-xs font-medium text-indigo-700">
             <Sparkles className="h-3.5 w-3.5" />
-            All-in-One Desktop Assistant · Powered by Gemini Flash &amp; Stripe
+            All-in-One Desktop Assistant
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight text-slate-900 leading-[1.08]">
@@ -151,24 +143,10 @@ export default function HomePage() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Link
-              href="/auth?mode=signup"
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 transition shadow-md"
-            >
-              <UserPlus className="h-4 w-4" />
-              Create Account &amp; Download
-            </Link>
-            <Link
-              href="/auth?mode=signin"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100 shadow-sm transition"
-            >
-              <LogIn className="h-4 w-4" />
-              Sign In
-            </Link>
             <a
               href={MAC_DMG_URL}
               download={MAC_DMG_FILENAME}
-              className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-sm font-medium text-indigo-700 hover:bg-indigo-100 transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-500 transition shadow-md"
             >
               <Download className="h-4 w-4" />
               Download for macOS (.dmg)
@@ -433,17 +411,8 @@ export default function HomePage() {
             >
               GitHub
             </a>
-            <a href="#download" className="hover:text-slate-900 transition">
-              Download
-            </a>
             <Link href="/billing" className="hover:text-slate-900 transition">
               Billing
-            </Link>
-            <Link href="/auth?mode=signup" className="hover:text-slate-900 transition">
-              Sign Up
-            </Link>
-            <Link href="/auth?mode=signin" className="hover:text-slate-900 transition">
-              Sign In
             </Link>
             <Link href="/auth/desktop" className="hover:text-slate-900 transition">
               Desktop Link
