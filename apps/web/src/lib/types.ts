@@ -26,6 +26,13 @@ export interface ChatMessage {
   createdAt: unknown;
 }
 
+export interface SuggestedActionItem {
+  id: string;
+  label: string;
+  prompt: string;
+  insertable?: boolean;
+}
+
 export interface CaptureDoc {
   userId: string;
   mode: CaptureMode;
@@ -33,6 +40,7 @@ export interface CaptureDoc {
   personaUsed: PersonaId;
   expandedContext: string;
   suggestedQuestions: [string, string, string];
+  suggestedActions?: SuggestedActionItem[];
   messages: ChatMessage[];
   pinned: boolean;
   createdAt: unknown;
@@ -50,6 +58,7 @@ export interface AnalyzeResponseBody {
   captureId: string;
   expandedContext: string;
   suggestedQuestions: string[];
+  suggestedActions: SuggestedActionItem[];
   remainingQuota: number | null; // null when plan === "pro" (unlimited)
 }
 

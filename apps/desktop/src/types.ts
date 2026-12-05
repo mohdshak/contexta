@@ -21,10 +21,18 @@ export interface CapturePayload {
   bytes?: number;
 }
 
+export interface SuggestedActionItem {
+  id: string;
+  label: string;
+  prompt: string;
+  insertable?: boolean;
+}
+
 export interface AnalyzeResult {
   captureId: string;
   expandedContext: string;
   suggestedQuestions: string[];
+  suggestedActions?: SuggestedActionItem[];
   remainingQuota: number | null;
 }
 
@@ -97,6 +105,9 @@ export interface ContextaDesktopAPI {
   readClipboardImage: () => Promise<{ dataUrl: string; width: number; height: number } | null>;
   dismissClipboardImage: () => Promise<void>;
   copyText: (text: string) => Promise<void>;
+  insertText?: (
+    text: string
+  ) => Promise<{ ok: boolean; fallbackCopied?: boolean; error?: string }>;
   openExternal: (url: string) => Promise<void>;
   openStripeCheckout: (
     checkoutUrl: string
@@ -111,6 +122,7 @@ export interface ContextaDesktopAPI {
   showPill: () => Promise<void>;
   quitApp: () => Promise<void>;
   onCaptureResult: (cb: (payload: CapturePayload) => void) => () => void;
+  onAutoDetected?: (cb: (payload: CapturePayload) => void) => () => void;
   onCaptureError: (cb: (payload: { code: string; message: string }) => void) => () => void;
   onSmartCaptureFallback: (cb: (payload: SmartCaptureFallbackEvent) => void) => () => void;
   onClipboardImage: (cb: (payload: ClipboardImageEvent) => void) => () => void;

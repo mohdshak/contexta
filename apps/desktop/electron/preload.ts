@@ -106,6 +106,11 @@ contextBridge.exposeInMainWorld("contexta", {
   copyText: (text: string): Promise<void> =>
     ipcRenderer.invoke("contexta:copy-text", text),
 
+  insertText: (
+    text: string
+  ): Promise<{ ok: boolean; fallbackCopied?: boolean; error?: string }> =>
+    ipcRenderer.invoke("contexta:insert-text", text),
+
   openExternal: (url: string): Promise<void> =>
     ipcRenderer.invoke("contexta:open-external", url),
 
@@ -134,6 +139,9 @@ contextBridge.exposeInMainWorld("contexta", {
 
   onCaptureResult: (cb: (payload: CaptureResultEvent) => void) =>
     subscribe("contexta:capture-result", cb),
+
+  onAutoDetected: (cb: (payload: CaptureResultEvent) => void) =>
+    subscribe("contexta:auto-detected", cb),
 
   onCaptureError: (cb: (payload: { code: string; message: string }) => void) =>
     subscribe("contexta:capture-error", cb),

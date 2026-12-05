@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type, UrlRetrievalStatus } from "@google/genai";
-import type { CaptureMode, ChatMessage } from "./types";
+import type { CaptureMode, ChatMessage, SuggestedActionItem } from "./types";
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const FALLBACK_MODELS = [PRIMARY_MODEL, "gemini-3.5-flash", "gemini-3.8-flash"].filter(
@@ -112,6 +112,53 @@ export function validatePublicUrl(rawUrl: string): URL {
 export interface AnalyzeOutput {
   expandedContext: string;
   suggestedQuestions: [string, string, string];
+  suggestedActions: SuggestedActionItem[];
+}
+
+const DEFAULT_ACTIONS: SuggestedActionItem[] = [
+  {
+    id: "tldr",
+    label: "2-Line TL;DR",
+    prompt: "Summarize this into 2 crisp bullet points for quick scanning.",
+    insertable: false,
+  },
+  {
+    id: "tasks",
+    label: "Action Checklist",
+    prompt: "Extract concrete action items as a clean Markdown task checklist (- [ ] ...).",
+    insertable: true,
+  },
+  {
+    id: "reply",
+    label: "Draft Reply",
+    prompt:
+      "Draft a clear, concise reply based on this content. Return ONLY the ready-to-paste reply without preamble.",
+    insertable: true,
+  },
+];
+
+function normalizeSuggestedActions(raw: unknown): SuggestedActionItem[] {
+  if (!Array.isArray(raw)) return DEFAULT_ACTIONS;
+  const cleaned: SuggestedActionItem[] = [];
+  for (let i = 0; i < raw.length && cleaned.length < 4; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const label = typeof rec.label === "string" ? rec.label.trim() : "";
+    const prompt = typeof rec.prompt === "string" ? rec.prompt.trim() : "";
+    if (!label || !prompt) continue;
+    const id =
+      typeof rec.id === "string" && rec.id.trim()
+        ? rec.id.trim()
+        : `action-${cleaned.length + 1}`;
+    cleaned.push({
+      id,
+      label: label.slice(0, 32),
+      prompt,
+      insertable: Boolean(rec.insertable),
+    });
+  }
+  return cleaned.length > 0 ? cleaned : DEFAULT_ACTIONS;
 }
 
 function normalizeAnalyzeOutput(parsed: unknown): AnalyzeOutput {
@@ -145,7 +192,9 @@ function normalizeAnalyzeOutput(parsed: unknown): AnalyzeOutput {
     rawQuestions[2] ?? fallbackQuestions[2],
   ];
 
-  return { expandedContext, suggestedQuestions };
+  const suggestedActions = normalizeSuggestedActions(record.suggestedActions);
+
+  return { expandedContext, suggestedQuestions, suggestedActions };
 }
 
 function parseJsonWithFenceFallback(text: string): AnalyzeOutput {
@@ -211,8 +260,34 @@ export async function analyzeCapture(params: {
         items: { type: Type.STRING },
         description: "Exactly 3 concise, high-value follow-up questions tailored to this capture.",
       },
+      suggestedActions: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            label: {
+              type: Type.STRING,
+              description:
+                "Short 2-3 word action chip label tailored to content (e.g. Draft Reply, Write Fix, Extract Text, Extract Table, Translate, Key Tasks, TL;DR).",
+            },
+            prompt: {
+              type: Type.STRING,
+              description:
+                "Exact instruction for Gemini to execute this action. If insertable is true, instruct Gemini to return ONLY ready-to-paste text/code with no preamble.",
+            },
+            insertable: {
+              type: Type.BOOLEAN,
+              description:
+                "True when output can be pasted straight back into the user's app (replies, code fixes, translations, extracted plain text).",
+            },
+          },
+          required: ["id", "label", "prompt", "insertable"],
+        },
+        description: "2 to 4 context-aware post-analysis action chips tailored to what was captured.",
+      },
     },
-    required: ["expandedContext", "suggestedQuestions"],
+    required: ["expandedContext", "suggestedQuestions", "suggestedActions"],
   };
 
   if (mode === "url") {
@@ -225,7 +300,7 @@ export async function analyzeCapture(params: {
       contents: [
         `Analyze the web page or PDF at this URL: ${parsedUrl.toString()}`,
         "Return ONLY valid JSON matching this exact shape (no markdown fences):",
-        '{"expandedContext": "<markdown explanation>", "suggestedQuestions": ["<q1>", "<q2>", "<q3>"]}',
+        '{"expandedContext": "<markdown explanation>", "suggestedQuestions": ["<q1>", "<q2>", "<q3>"], "suggestedActions": [{"id": "tldr", "label": "<2-3 word label>", "prompt": "<action instruction>", "insertable": false}]}',
       ].join("\n\n"),
       config: {
         systemInstruction: `${personaInstruction} Use the url_context tool to inspect the provided URL. If the URL is behind a login wall, paywall, or cannot be read, respond briefly explaining retrieval failed.`,
@@ -266,7 +341,7 @@ export async function analyzeCapture(params: {
         "---",
         content.trim(),
         "---",
-        "Provide a clear Markdown breakdown in `expandedContext` and 3 tailored `suggestedQuestions`.",
+        "Provide a clear Markdown breakdown in `expandedContext`, 3 tailored `suggestedQuestions`, and 2 to 4 content-aware `suggestedActions` (for example Draft Reply, Write Fix, Translate, Extract Tasks, or TL;DR).",
       ].join("\n"),
       config: {
         systemInstruction: personaInstruction,
@@ -297,7 +372,7 @@ export async function analyzeCapture(params: {
             data,
           },
         },
-        `Analyze this ${scopeLabel}. Identify what is shown (text, UI, charts, code, pricing, or errors), explain the underlying context in structured Markdown in \`expandedContext\`, and propose 3 sharp \`suggestedQuestions\`.`,
+        `Analyze this ${scopeLabel}. Identify what is shown (text, UI, charts, code, pricing, or errors), explain the underlying context in structured Markdown in \`expandedContext\`, propose 3 sharp \`suggestedQuestions\`, and generate 2 to 4 tailored \`suggestedActions\` (such as Extract Text, Extract Table, Write Fix, Draft Reply, or TL;DR).`,
       ],
       config: {
         systemInstruction: personaInstruction,

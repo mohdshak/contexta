@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { User } from "firebase/auth";
 import {
+  ArrowUpRight,
   Bookmark,
   Check,
   Copy,
@@ -16,7 +17,9 @@ import {
   Sliders,
   Sparkles,
   Trash2,
+  Wand2,
 } from "lucide-react";
+import { insertTextOrCopy, resolveSuggestedActions } from "../lib/actions";
 import {
   createCheckoutUrl,
   sendFollowUpRequest,
@@ -743,6 +746,30 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
                     <MarkdownView content={selectedCapture.expandedContext} />
                   </div>
 
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                      <Wand2 className="h-3.5 w-3.5 text-indigo-400" />
+                      Quick AI Actions
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {resolveSuggestedActions(selectedCapture.suggestedActions).map(
+                        (action) => (
+                          <button
+                            key={action.id}
+                            type="button"
+                            disabled={sendingChat}
+                            onClick={() => void handleAsk(action.prompt)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 hover:text-white disabled:opacity-50 transition"
+                            title={action.prompt}
+                          >
+                            <Wand2 className="h-3 w-3 text-indigo-400" />
+                            <span>{action.label}</span>
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+
                   {selectedCapture.suggestedQuestions.length > 0 && (
                     <div className="space-y-2">
                       <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
@@ -780,9 +807,27 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
                         ) : (
                           <div
                             key={idx}
-                            className="rounded-2xl border border-white/10 bg-slate-950/70 p-4"
+                            className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 space-y-2.5"
                           >
                             <MarkdownView content={msg.content} />
+                            <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-white/5">
+                              <button
+                                type="button"
+                                onClick={() => void window.contexta.copyText(msg.content)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-white/10 transition"
+                              >
+                                <Copy className="h-3 w-3" />
+                                Copy
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void insertTextOrCopy(msg.content)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/25 transition"
+                              >
+                                <ArrowUpRight className="h-3 w-3" />
+                                Insert into App
+                              </button>
+                            </div>
                           </div>
                         )
                       )}

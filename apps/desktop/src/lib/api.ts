@@ -96,6 +96,7 @@ export async function analyzeCaptureRequest(
     captureId: data.captureId ?? "",
     expandedContext: data.expandedContext ?? "",
     suggestedQuestions: Array.isArray(data.suggestedQuestions) ? data.suggestedQuestions : [],
+    suggestedActions: Array.isArray(data.suggestedActions) ? data.suggestedActions : [],
     remainingQuota: typeof data.remainingQuota === "number" ? data.remainingQuota : null,
   };
 }

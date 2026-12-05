@@ -23,7 +23,7 @@ import {
   where,
   type Firestore,
 } from "firebase/firestore";
-import type { CaptureMode, PersonaId, UserProfileState, UserSettingsState } from "../types";
+import type { CaptureMode, PersonaId, SuggestedActionItem, UserProfileState, UserSettingsState } from "../types";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -186,6 +186,7 @@ export interface DesktopCaptureItem {
   personaUsed: PersonaId;
   expandedContext: string;
   suggestedQuestions: string[];
+  suggestedActions?: SuggestedActionItem[];
   messages: { role: "user" | "assistant"; content: string }[];
   pinned: boolean;
   createdAtMs: number;
@@ -233,6 +234,14 @@ export function subscribeUserCaptures(
           expandedContext: typeof d.expandedContext === "string" ? d.expandedContext : "",
           suggestedQuestions: Array.isArray(d.suggestedQuestions)
             ? d.suggestedQuestions.filter((q): q is string => typeof q === "string")
+            : [],
+          suggestedActions: Array.isArray(d.suggestedActions)
+            ? d.suggestedActions.filter(
+                (a): a is SuggestedActionItem =>
+                  Boolean(a) &&
+                  typeof a.label === "string" &&
+                  typeof a.prompt === "string"
+              )
             : [],
           messages: Array.isArray(d.messages)
             ? d.messages

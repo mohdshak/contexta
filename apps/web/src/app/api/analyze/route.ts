@@ -125,6 +125,7 @@ export async function POST(req: NextRequest) {
         personaUsed,
         expandedContext: analysis.expandedContext,
         suggestedQuestions: analysis.suggestedQuestions,
+        suggestedActions: analysis.suggestedActions,
         messages: [],
         pinned: false,
         createdAt: FieldValue.serverTimestamp(),
@@ -146,6 +147,7 @@ export async function POST(req: NextRequest) {
       captureId: captureRef.id,
       expandedContext: analysis.expandedContext,
       suggestedQuestions: analysis.suggestedQuestions,
+      suggestedActions: analysis.suggestedActions,
       remainingQuota,
     });
   } catch (err) {

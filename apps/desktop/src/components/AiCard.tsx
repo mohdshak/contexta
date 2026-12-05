@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowUpRight,
   Bookmark,
   Camera,
   Check,
   Copy,
   Crown,
+  LayoutGrid,
   Loader2,
   LogIn,
   RotateCcw,
   Send,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
+import { insertTextOrCopy, resolveSuggestedActions } from "../lib/actions";
 import { MarkdownView } from "./MarkdownView";
 import type {
   AnalyzeResult,
@@ -96,6 +100,8 @@ export function AiCard({
   onClose,
 }: AiCardProps) {
   const [copied, setCopied] = useState(false);
+  const [insertedId, setInsertedId] = useState<string | null>(null);
+  const [insertNotice, setInsertNotice] = useState<string | null>(null);
   const [questionInput, setQuestionInput] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -133,6 +139,18 @@ export function AiCard({
     setTimeout(() => setCopied(false), 1500);
   }
 
+  async function handleInsert(text: string, badgeKey: string) {
+    setInsertNotice(null);
+    const res = await insertTextOrCopy(text);
+    if (res.status === "inserted") {
+      setInsertedId(badgeKey);
+      setTimeout(() => setInsertedId(null), 1600);
+    } else if (res.message) {
+      setInsertNotice(res.message);
+      setTimeout(() => setInsertNotice(null), 3500);
+    }
+  }
+
   function submitQuestion(raw: string) {
     const trimmed = raw.trim();
     if (!trimmed || !analysis?.captureId || sendingChat) return;
@@ -156,6 +174,36 @@ export function AiCard({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
+            onClick={() => {
+              const latestAssistant = [...messages]
+                .reverse()
+                .find((m) => m.role === "assistant")?.content;
+              const target =
+                latestAssistant ??
+                analysis?.expandedContext ??
+                capture.content ??
+                capture.url ??
+                "";
+              void handleInsert(target, "header");
+            }}
+            disabled={!analysis && !capture.content && !capture.url}
+            className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2 py-1 text-[10px] font-medium text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-40 transition"
+            title="Insert output directly into your active app"
+          >
+            {insertedId === "header" ? (
+              <>
+                <Check className="h-3 w-3 text-emerald-400" />
+                <span>Inserted</span>
+              </>
+            ) : (
+              <>
+                <ArrowUpRight className="h-3 w-3" />
+                <span>Insert</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => void handleCopy()}
             disabled={!analysis && !capture.content && !capture.url}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40 transition"
@@ -166,6 +214,14 @@ export function AiCard({
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => void window.contexta.openWorkspace("history")}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            title="Open thread in Workspace"
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -307,12 +363,43 @@ export function AiCard({
         {!analyzing && analysis && (
           <>
             <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-300 mb-2">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Expanded Context</span>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Expanded Context</span>
+                </div>
               </div>
               <MarkdownView content={analysis.expandedContext} />
             </div>
+
+            {/* Context-Aware Action Pills */}
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-500">
+                <Wand2 className="h-3 w-3 text-indigo-400" />
+                <span>Quick AI Actions</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {resolveSuggestedActions(analysis.suggestedActions).map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    disabled={sendingChat}
+                    onClick={() => submitQuestion(action.prompt)}
+                    className="inline-flex items-center gap-1 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/25 hover:text-white disabled:opacity-50 transition"
+                    title={action.prompt}
+                  >
+                    <Wand2 className="h-2.5 w-2.5 text-indigo-400" />
+                    <span>{action.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {insertNotice && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                {insertNotice}
+              </div>
+            )}
 
             {autoSuggest && analysis.suggestedQuestions.length > 0 && (
               <div className="space-y-1.5">
@@ -348,9 +435,36 @@ export function AiCard({
                   ) : (
                     <div
                       key={idx}
-                      className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5"
+                      className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 space-y-2"
                     >
                       <MarkdownView content={msg.content} />
+                      <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-white/5">
+                        <button
+                          type="button"
+                          onClick={() => void window.contexta.copyText(msg.content)}
+                          className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-0.5 text-[10px] text-slate-300 hover:bg-white/10 transition"
+                        >
+                          <Copy className="h-2.5 w-2.5" />
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleInsert(msg.content, `msg-${idx}`)}
+                          className="inline-flex items-center gap-1 rounded-md border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-200 hover:bg-indigo-500/25 transition"
+                        >
+                          {insertedId === `msg-${idx}` ? (
+                            <>
+                              <Check className="h-2.5 w-2.5 text-emerald-400" />
+                              Inserted
+                            </>
+                          ) : (
+                            <>
+                              <ArrowUpRight className="h-2.5 w-2.5" />
+                              Insert into App
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   )
                 )}

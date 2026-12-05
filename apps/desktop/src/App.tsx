@@ -4,6 +4,7 @@ import {
   ArrowUpCircle,
   Crop,
   Crown,
+  ExternalLink,
   GripVertical,
   Image as ImageIcon,
   LayoutGrid,
@@ -96,6 +97,7 @@ function FloatingAssistant() {
   const [settings, setSettings] = useState<UserSettingsState | null>(null);
 
   const [capture, setCapture] = useState<CapturePayload | null>(null);
+  const [pendingAutoCapture, setPendingAutoCapture] = useState<CapturePayload | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<AnalyzeUiError | null>(null);
@@ -145,6 +147,7 @@ function FloatingAssistant() {
   const startCaptureAnalysis = useCallback(
     (payload: CapturePayload) => {
       setErrorBanner(null);
+      setPendingAutoCapture(null);
       setShowQuickInput(false);
       setShowPermissions(false);
       setShowAccountPanel(false);
@@ -230,6 +233,12 @@ function FloatingAssistant() {
       startCaptureAnalysis(payload);
     });
 
+    const unsubAutoDetected = window.contexta.onAutoDetected?.((payload) => {
+      setErrorBanner(null);
+      setAutoNotice(null);
+      setPendingAutoCapture(payload);
+    });
+
     const unsubError = window.contexta.onCaptureError((err) => {
       setErrorBanner(err.message);
       if (err.code === "SCREEN_PERMISSION_REQUIRED") {
@@ -271,6 +280,7 @@ function FloatingAssistant() {
 
     return () => {
       unsubCapture();
+      unsubAutoDetected?.();
       unsubError();
       unsubFallback();
       unsubClipboardImg();
@@ -305,7 +315,7 @@ function FloatingAssistant() {
             quality: 0.75,
           });
           await window.contexta.dismissClipboardImage();
-          startCaptureAnalysis({
+          setPendingAutoCapture({
             mode: "region",
             imageBase64: compressed.imageBase64,
             previewDataUrl: compressed.dataUrl,
@@ -320,9 +330,9 @@ function FloatingAssistant() {
         if (text !== baselineText && trimmed.length >= 2 && trimmed.length <= 12000) {
           baselineText = text;
           if (/^https?:\/\/\S+$/i.test(trimmed)) {
-            startCaptureAnalysis({ mode: "url", url: trimmed });
+            setPendingAutoCapture({ mode: "url", url: trimmed });
           } else {
-            startCaptureAnalysis({ mode: "text", content: trimmed });
+            setPendingAutoCapture({ mode: "text", content: trimmed });
           }
         }
       } catch {
@@ -361,6 +371,7 @@ function FloatingAssistant() {
     return () => observer.disconnect();
   }, [
     capture,
+    pendingAutoCapture,
     showPermissions,
     showAccountPanel,
     showQuickInput,
@@ -811,6 +822,76 @@ function FloatingAssistant() {
           >
             <X className="h-3 w-3" />
           </button>
+        </div>
+      )}
+
+      {/* Auto-Detected Content Ask CTA (Zero Quota Used Until Confirmed) */}
+      {pendingAutoCapture && !showPermissions && !showAccountPanel && !showQuickInput && (
+        <div className="no-drag w-full rounded-2xl border border-indigo-400/40 bg-slate-950/92 backdrop-blur-2xl px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {pendingAutoCapture.previewDataUrl ? (
+              <img
+                src={pendingAutoCapture.previewDataUrl}
+                alt="Detected"
+                className="h-10 w-14 rounded-lg border border-white/10 object-cover shrink-0 bg-black/50"
+              />
+            ) : (
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 shrink-0">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+            )}
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-indigo-300">
+                <span>
+                  {pendingAutoCapture.mode === "url"
+                    ? "Detected URL"
+                    : pendingAutoCapture.mode === "region"
+                      ? `Detected Image (${pendingAutoCapture.width ?? "?"}×${pendingAutoCapture.height ?? "?"})`
+                      : "Detected Text"}
+                </span>
+                <span className="text-slate-500 normal-case tracking-normal">
+                  · 0 credits used yet
+                </span>
+              </div>
+              <p className="truncate text-xs text-slate-200 max-w-[270px]">
+                {pendingAutoCapture.mode === "url"
+                  ? pendingAutoCapture.url
+                  : pendingAutoCapture.mode === "text"
+                    ? pendingAutoCapture.content
+                    : "Click Understand to analyze with AI"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {pendingAutoCapture.mode === "url" && pendingAutoCapture.url && (
+              <button
+                type="button"
+                onClick={() => void window.contexta.openExternal(pendingAutoCapture.url!)}
+                className="rounded-lg border border-white/10 p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
+                title="Open URL in browser"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => startCaptureAnalysis(pendingAutoCapture)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400 transition shadow"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Understand
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingAutoCapture(null)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white transition"
+              title="Dismiss without using quota"
+              aria-label="Dismiss detected content"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 

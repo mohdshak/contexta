@@ -1,4 +1,4 @@
-export const DESKTOP_VERSION = "0.1.3";
+export const DESKTOP_VERSION = "0.1.4";
 
 export const MAC_DMG_FILENAME = `Contexta-${DESKTOP_VERSION}-arm64.dmg`;
 

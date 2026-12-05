@@ -5,6 +5,7 @@
 #include <string.h>
 
 static pid_t gIgnorePid = -1;
+static pid_t gLastExternalPid = -1;
 static NSPoint gMouseDownLoc = {0, 0};
 static BOOL gMouseDownValid = NO;
 static BOOL gWasDragged = NO;
@@ -514,22 +515,16 @@ static napi_value jsProbeSelection(napi_env env, napi_callback_info info) {
   return strVal;
 }
 
-static napi_value jsSimulateCopy(napi_env env, napi_callback_info info) {
-  (void)info;
+static BOOL postCommandKey(CGKeyCode keyCode) {
   if (!AXIsProcessTrusted()) {
-    napi_value falseVal = NULL;
-    napi_get_boolean(env, false, &falseVal);
-    return falseVal;
+    return NO;
   }
   CGEventSourceRef src = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
   if (!src) {
-    napi_value falseVal = NULL;
-    napi_get_boolean(env, false, &falseVal);
-    return falseVal;
+    return NO;
   }
-  // Virtual key 0x08 is 'c' on US/ANSI keyboards.
-  CGEventRef down = CGEventCreateKeyboardEvent(src, (CGKeyCode)0x08, true);
-  CGEventRef up = CGEventCreateKeyboardEvent(src, (CGKeyCode)0x08, false);
+  CGEventRef down = CGEventCreateKeyboardEvent(src, keyCode, true);
+  CGEventRef up = CGEventCreateKeyboardEvent(src, keyCode, false);
   if (down && up) {
     CGEventSetFlags(down, kCGEventFlagMaskCommand);
     CGEventSetFlags(up, kCGEventFlagMaskCommand);
@@ -539,10 +534,44 @@ static napi_value jsSimulateCopy(napi_env env, napi_callback_info info) {
   if (down) CFRelease(down);
   if (up) CFRelease(up);
   CFRelease(src);
+  return YES;
+}
 
-  napi_value trueVal = NULL;
-  napi_get_boolean(env, true, &trueVal);
-  return trueVal;
+static napi_value jsSimulateCopy(napi_env env, napi_callback_info info) {
+  (void)info;
+  // Virtual key 0x08 is 'c' on US/ANSI keyboards.
+  BOOL ok = postCommandKey((CGKeyCode)0x08);
+  napi_value out = NULL;
+  napi_get_boolean(env, ok, &out);
+  return out;
+}
+
+static napi_value jsSimulatePaste(napi_env env, napi_callback_info info) {
+  (void)info;
+  // Virtual key 0x09 is 'v' on US/ANSI keyboards.
+  BOOL ok = postCommandKey((CGKeyCode)0x09);
+  napi_value out = NULL;
+  napi_get_boolean(env, ok, &out);
+  return out;
+}
+
+static napi_value jsActivateLastApp(napi_env env, napi_callback_info info) {
+  (void)info;
+  NSRunningApplication *front = [[NSWorkspace sharedWorkspace] frontmostApplication];
+  BOOL activated = NO;
+  if (front && front.processIdentifier != gIgnorePid) {
+    gLastExternalPid = front.processIdentifier;
+    activated = YES;
+  } else if (gLastExternalPid > 0 && gLastExternalPid != gIgnorePid) {
+    NSRunningApplication *prev =
+        [NSRunningApplication runningApplicationWithProcessIdentifier:gLastExternalPid];
+    if (prev && !prev.terminated) {
+      activated = [prev activateWithOptions:0];
+    }
+  }
+  napi_value out = NULL;
+  napi_get_boolean(env, activated, &out);
+  return out;
 }
 
 static napi_value jsStartWatch(napi_env env, napi_callback_info info) {
@@ -574,7 +603,12 @@ static napi_value jsStartWatch(napi_env env, napi_callback_info info) {
   }
 
   NSRunningApplication *frontNow = [[NSWorkspace sharedWorkspace] frontmostApplication];
-  if (frontNow) ensureAppAxEnabled(frontNow.processIdentifier);
+  if (frontNow) {
+    if (frontNow.processIdentifier != gIgnorePid) {
+      gLastExternalPid = frontNow.processIdentifier;
+    }
+    ensureAppAxEnabled(frontNow.processIdentifier);
+  }
 
   gActivateObserver = [[[NSWorkspace sharedWorkspace] notificationCenter]
       addObserverForName:NSWorkspaceDidActivateApplicationNotification
@@ -583,7 +617,12 @@ static napi_value jsStartWatch(napi_env env, napi_callback_info info) {
               usingBlock:^(NSNotification *note) {
                 NSRunningApplication *app =
                     note.userInfo[NSWorkspaceApplicationKey];
-                if (app) ensureAppAxEnabled(app.processIdentifier);
+                if (app) {
+                  if (app.processIdentifier != gIgnorePid) {
+                    gLastExternalPid = app.processIdentifier;
+                  }
+                  ensureAppAxEnabled(app.processIdentifier);
+                }
               }];
 
   gDownMonitor = [NSEvent
@@ -650,6 +689,8 @@ static napi_value initModule(napi_env env, napi_value exports) {
       {"isAxTrusted", NULL, jsIsAxTrusted, NULL, NULL, NULL, napi_default_method, NULL},
       {"probeSelection", NULL, jsProbeSelection, NULL, NULL, NULL, napi_default_method, NULL},
       {"simulateCopy", NULL, jsSimulateCopy, NULL, NULL, NULL, napi_default_method, NULL},
+      {"simulatePaste", NULL, jsSimulatePaste, NULL, NULL, NULL, napi_default_method, NULL},
+      {"activateLastApp", NULL, jsActivateLastApp, NULL, NULL, NULL, napi_default_method, NULL},
       {"startWatch", NULL, jsStartWatch, NULL, NULL, NULL, napi_default_method, NULL},
       {"stopWatch", NULL, jsStopWatch, NULL, NULL, NULL, napi_default_method, NULL},
   };

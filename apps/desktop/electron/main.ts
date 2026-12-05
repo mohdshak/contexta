@@ -23,7 +23,7 @@ import { createContextaTrayIcon } from "./trayIcon";
 const execFileAsync = promisify(execFile);
 const nodeRequire = createRequire(__filename);
 
-const NATIVE_SHELL_VERSION = "0.1.3";
+const NATIVE_SHELL_VERSION = "0.1.4";
 const PROTOCOL_SCHEME = "contexta";
 const GLOBAL_HOTKEY = "CommandOrControl+Shift+Space";
 const CLIPBOARD_PROBE_SENTINEL = "__CONTEXTA_CLIPBOARD_PROBE__";
@@ -72,6 +72,8 @@ interface ContextaNativeAddon {
   isAxTrusted: () => boolean;
   probeSelection: () => string | null;
   simulateCopy: () => boolean;
+  simulatePaste: () => boolean;
+  activateLastApp: () => boolean;
   startWatch: (ignorePid: number, onEvent: (jsonStr: string) => void) => boolean;
   stopWatch: () => void;
 }
@@ -792,7 +794,10 @@ function syncClipboardBaselines() {
   dismissedClipboardSig = sig;
 }
 
-function emitNativeImageCapture(img: Electron.NativeImage) {
+function emitNativeImageCapture(
+  img: Electron.NativeImage,
+  channel: "contexta:capture-result" | "contexta:auto-detected" = "contexta:capture-result"
+) {
   if (img.isEmpty()) return;
   let working = img;
   const originalSize = working.getSize();
@@ -805,7 +810,7 @@ function emitNativeImageCapture(img: Electron.NativeImage) {
   const previewDataUrl = `data:image/jpeg;base64,${imageBase64}`;
 
   showFloatingPill(false);
-  mainWindow?.webContents.send("contexta:capture-result", {
+  mainWindow?.webContents.send(channel, {
     mode: "region",
     imageBase64,
     previewDataUrl,
@@ -815,7 +820,13 @@ function emitNativeImageCapture(img: Electron.NativeImage) {
   });
 }
 
-async function captureRegionRect(x: number, y: number, width: number, height: number): Promise<void> {
+async function captureRegionRect(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  channel: "contexta:capture-result" | "contexta:auto-detected" = "contexta:capture-result"
+): Promise<void> {
   const perms = getPermissionStatus();
   if (process.platform === "darwin" && perms.screen !== "granted") {
     showFloatingPill(true);
@@ -870,7 +881,7 @@ async function captureRegionRect(x: number, y: number, width: number, height: nu
       width: cropW,
       height: cropH,
     });
-    emitNativeImageCapture(cropped);
+    emitNativeImageCapture(cropped, channel);
   } finally {
     if (overlapsPill && mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.showInactive();
@@ -934,13 +945,13 @@ function startAutoWatcher() {
 
       if (msg.type === "url" && msg.url) {
         showFloatingPill(false);
-        mainWindow?.webContents.send("contexta:capture-result", {
+        mainWindow?.webContents.send("contexta:auto-detected", {
           mode: "url",
           url: msg.url,
         });
       } else if (msg.type === "text" && msg.content) {
         showFloatingPill(false);
-        mainWindow?.webContents.send("contexta:capture-result", {
+        mainWindow?.webContents.send("contexta:auto-detected", {
           mode: "text",
           content: msg.content,
         });
@@ -951,7 +962,7 @@ function startAutoWatcher() {
         typeof msg.width === "number" &&
         typeof msg.height === "number"
       ) {
-        void captureRegionRect(msg.x, msg.y, msg.width, msg.height);
+        void captureRegionRect(msg.x, msg.y, msg.width, msg.height, "contexta:auto-detected");
       }
     } catch {
       // Ignore malformed native event JSON.
@@ -1104,7 +1115,7 @@ function checkClipboardUpdates() {
       if (sig !== dismissedClipboardSig) {
         if (autoDetectEnabled) {
           dismissedClipboardSig = sig;
-          emitNativeImageCapture(img);
+          emitNativeImageCapture(img, "contexta:auto-detected");
           return;
         }
         mainWindow.webContents.send("contexta:clipboard-image", {
@@ -1133,16 +1144,76 @@ function checkClipboardUpdates() {
 
   showFloatingPill(false);
   if (/^https?:\/\/\S+$/i.test(trimmed)) {
-    mainWindow.webContents.send("contexta:capture-result", {
+    mainWindow.webContents.send("contexta:auto-detected", {
       mode: "url",
       url: trimmed,
     });
   } else {
-    mainWindow.webContents.send("contexta:capture-result", {
+    mainWindow.webContents.send("contexta:auto-detected", {
       mode: "text",
       content: trimmed,
     });
   }
+}
+
+async function insertTextIntoActiveApp(
+  text: string
+): Promise<{ ok: boolean; fallbackCopied?: boolean; error?: string }> {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return { ok: false, error: "Nothing to insert." };
+  }
+
+  suppressClipboardUntil = Date.now() + 2600;
+  lastClipboardText = trimmed;
+  clipboard.writeText(trimmed);
+
+  if (process.platform === "darwin") {
+    const addon = getNativeAddon();
+    if (!addon || !isMacAccessibilityTrusted()) {
+      return {
+        ok: false,
+        fallbackCopied: true,
+        error: "Copied to clipboard — enable Accessibility permission to auto-paste into apps.",
+      };
+    }
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setFocusable(false);
+      if (mainWindow.isFocused()) {
+        mainWindow.blur();
+      }
+    }
+
+    addon.activateLastApp();
+    await sleep(160);
+    const pasted = addon.simulatePaste();
+    if (!pasted) {
+      return {
+        ok: false,
+        fallbackCopied: true,
+        error: "Copied to clipboard — auto-paste event could not be sent.",
+      };
+    }
+    return { ok: true };
+  }
+
+  if (process.platform === "win32") {
+    mainWindow?.blur();
+    await sleep(150);
+    try {
+      await execFileAsync("powershell", [
+        "-NoProfile",
+        "-Command",
+        "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v')",
+      ]);
+      return { ok: true };
+    } catch {
+      return { ok: false, fallbackCopied: true, error: "Copied to clipboard." };
+    }
+  }
+
+  return { ok: false, fallbackCopied: true, error: "Copied to clipboard." };
 }
 
 function handleProtocolUrl(rawUrl: string) {
@@ -1394,6 +1465,10 @@ app.whenReady().then(() => {
     suppressClipboardUntil = Date.now() + 1800;
     lastClipboardText = text;
     clipboard.writeText(text);
+  });
+
+  ipcMain.handle("contexta:insert-text", (_event, text: string) => {
+    return insertTextIntoActiveApp(text);
   });
 
   ipcMain.handle("contexta:open-external", (_event, rawUrl: string) => {

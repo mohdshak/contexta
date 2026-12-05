@@ -6,11 +6,11 @@ export const dynamic = "force-dynamic";
 
 const DEFAULT_VERSION_INFO = {
   minShellVersion: "0.1.0",
-  latestShellVersion: "0.1.3",
+  latestShellVersion: "0.1.4",
   releaseNotes:
-    "In-process native macOS Accessibility & CGEvent copy (zero System Events popup).",
+    "Auto-Detect Ask CTA (prevents accidental quota burn), context-aware AI Action Pills, and Insert into App.",
   downloadUrl:
-    "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.3-arm64.dmg",
+    "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.4-arm64.dmg",
   apiDownloadUrl: "https://contexta-jet.vercel.app/api/desktop/download",
 };
 
