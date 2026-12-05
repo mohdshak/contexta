@@ -44,7 +44,7 @@ interface AiCardProps {
   pinned: boolean;
   onChangePersona: (next: PersonaId) => void;
   onTogglePin: () => void;
-  onSendQuestion: (q: string) => void;
+  onSendQuestion: (q: string, actionLabel?: string) => void;
   onSignIn: () => void;
   onUpgrade: () => void;
   onCaptureRegionFallback: () => void;
@@ -151,11 +151,11 @@ export function AiCard({
     }
   }
 
-  function submitQuestion(raw: string) {
+  function submitQuestion(raw: string, actionLabel?: string) {
     const trimmed = raw.trim();
     if (!trimmed || !analysis?.captureId || sendingChat) return;
     setQuestionInput("");
-    onSendQuestion(trimmed);
+    onSendQuestion(trimmed, actionLabel);
   }
 
   return (
@@ -384,7 +384,7 @@ export function AiCard({
                     key={action.id}
                     type="button"
                     disabled={sendingChat}
-                    onClick={() => submitQuestion(action.prompt)}
+                    onClick={() => submitQuestion(action.prompt, action.label)}
                     className="inline-flex items-center gap-1 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/25 hover:text-white disabled:opacity-50 transition"
                     title={action.prompt}
                   >

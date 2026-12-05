@@ -118,10 +118,14 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      const sourceContent =
+        body.mode === "text" && body.content ? body.content.trim().slice(0, 6000) : undefined;
+
       tx.set(captureRef, {
         userId: uid,
         mode: body.mode,
         sourcePreview,
+        ...(sourceContent ? { sourceContent } : {}),
         personaUsed,
         expandedContext: analysis.expandedContext,
         suggestedQuestions: analysis.suggestedQuestions,

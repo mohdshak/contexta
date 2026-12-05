@@ -228,7 +228,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
     setTimeout(() => setCopiedId(null), 1500);
   }
 
-  async function handleAsk(rawQuestion: string) {
+  async function handleAsk(rawQuestion: string, actionLabel?: string) {
     if (!selectedCapture || sendingChat) return;
     const trimmed = rawQuestion.trim();
     if (!trimmed) return;
@@ -236,7 +236,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
     setSendingChat(true);
     setQuestion("");
     try {
-      await sendFollowUpRequest(selectedCapture.id, trimmed);
+      await sendFollowUpRequest(selectedCapture.id, trimmed, actionLabel);
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "Failed to send follow-up.");
     } finally {
@@ -769,7 +769,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
                             key={action.id}
                             type="button"
                             disabled={sendingChat}
-                            onClick={() => void handleAsk(action.prompt)}
+                            onClick={() => void handleAsk(action.prompt, action.label)}
                             className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 hover:text-white disabled:opacity-50 transition"
                             title={action.prompt}
                           >

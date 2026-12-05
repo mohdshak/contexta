@@ -37,6 +37,7 @@ export interface CaptureDoc {
   userId: string;
   mode: CaptureMode;
   sourcePreview: string;
+  sourceContent?: string;
   personaUsed: PersonaId;
   expandedContext: string;
   suggestedQuestions: [string, string, string];
@@ -65,6 +66,7 @@ export interface AnalyzeResponseBody {
 export interface ChatRequestBody {
   captureId: string;
   question: string;
+  actionLabel?: string;
 }
 
 export interface ChatResponseBody {

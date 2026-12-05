@@ -5,7 +5,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 export const dynamic = "force-dynamic";
 
 const DEFAULT_DMG_URL =
-  "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.4-arm64.dmg";
+  "https://github.com/mohdshak/contexta/releases/latest/download/Contexta-0.1.5-arm64.dmg";
 
 export function OPTIONS() {
   return corsPreflightResponse();

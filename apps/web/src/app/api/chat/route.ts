@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as Partial<ChatRequestBody>;
     const captureId = body.captureId?.trim();
     const question = body.question?.trim();
+    const actionLabel = body.actionLabel?.trim();
 
     if (!captureId || !question) {
       return NextResponse.json(
@@ -61,19 +62,27 @@ export async function POST(req: NextRequest) {
 
     const history = Array.isArray(capture.messages) ? (capture.messages as ChatMessage[]) : [];
 
+    const fullSource =
+      typeof capture.sourceContent === "string" && capture.sourceContent.trim().length > 0
+        ? capture.sourceContent
+        : typeof capture.sourcePreview === "string"
+          ? capture.sourcePreview
+          : "";
+
     const answer = await generateFollowUpReply({
       mode: (capture.mode as CaptureMode) ?? "text",
-      sourcePreview: typeof capture.sourcePreview === "string" ? capture.sourcePreview : "",
+      sourcePreview: fullSource,
       expandedContext: typeof capture.expandedContext === "string" ? capture.expandedContext : "",
       history,
       question,
       personaInstruction: systemInstruction,
     });
 
+    const savedUserContent = actionLabel || question;
     const now = Timestamp.now();
     await captureRef.update({
       messages: FieldValue.arrayUnion(
-        { role: "user", content: question, createdAt: now },
+        { role: "user", content: savedUserContent, createdAt: now },
         { role: "assistant", content: answer, createdAt: now }
       ),
     });

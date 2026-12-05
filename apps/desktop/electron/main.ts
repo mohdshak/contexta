@@ -23,7 +23,7 @@ import { createContextaTrayIcon } from "./trayIcon";
 const execFileAsync = promisify(execFile);
 const nodeRequire = createRequire(__filename);
 
-const NATIVE_SHELL_VERSION = "0.1.4";
+const NATIVE_SHELL_VERSION = "0.1.5";
 const PROTOCOL_SCHEME = "contexta";
 const GLOBAL_HOTKEY = "CommandOrControl+Shift+Space";
 const CLIPBOARD_PROBE_SENTINEL = "__CONTEXTA_CLIPBOARD_PROBE__";
@@ -412,7 +412,7 @@ function getPermissionStatus(): PermissionStatus {
 
 function createMainWindow(): BrowserWindow {
   const primaryWorkArea = screen.getPrimaryDisplay().workArea;
-  const initialWidth = 580;
+  const initialWidth = 475;
   const initialHeight = 76;
   const x = Math.round(primaryWorkArea.x + (primaryWorkArea.width - initialWidth) / 2);
   const y = Math.round(primaryWorkArea.y + 28);

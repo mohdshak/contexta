@@ -103,14 +103,15 @@ export async function analyzeCaptureRequest(
 
 export async function sendFollowUpRequest(
   captureId: string,
-  question: string
+  question: string,
+  actionLabel?: string
 ): Promise<string> {
   const headers = await getBearerHeader();
 
   const res = await fetch(`${API_BASE_URL}/api/chat`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ captureId, question }),
+    body: JSON.stringify({ captureId, question, ...(actionLabel ? { actionLabel } : {}) }),
   });
 
   if (res.status === 401) {

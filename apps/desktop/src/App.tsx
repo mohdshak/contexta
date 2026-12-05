@@ -360,7 +360,15 @@ function FloatingAssistant() {
 
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const targetWidth = 580;
+      const expanded = Boolean(
+        capture ||
+          pendingAutoCapture ||
+          showPermissions ||
+          showAccountPanel ||
+          showQuickInput ||
+          errorBanner
+      );
+      const targetWidth = expanded ? 560 : 475;
       const targetHeight = Math.max(58, Math.ceil(rect.height) + 4);
       void window.contexta.resizeWindow(targetWidth, targetHeight);
     };
@@ -545,13 +553,13 @@ function FloatingAssistant() {
     }
   }
 
-  async function handleSendQuestion(question: string) {
+  async function handleSendQuestion(question: string, actionLabel?: string) {
     if (!analysis?.captureId) return;
     setChatError(null);
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
+    setMessages((prev) => [...prev, { role: "user", content: actionLabel || question }]);
     setSendingChat(true);
     try {
-      const answer = await sendFollowUpRequest(analysis.captureId, question);
+      const answer = await sendFollowUpRequest(analysis.captureId, question, actionLabel);
       setMessages((prev) => [...prev, { role: "assistant", content: answer }]);
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "Failed to send follow-up.");
@@ -623,8 +631,8 @@ function FloatingAssistant() {
           }`}
           title={
             autoDetect
-              ? "Auto-Detect ON: selecting text/URL or clicking images analyzes automatically (click to pause)"
-              : "Enable Auto-Detect for text/URL selections & clicked images"
+              ? "Auto-Detect ON: previews clicked/selected text, URLs & images before using credits (click to pause)"
+              : "Enable Auto-Detect for clicked/selected text, URLs & images"
           }
         >
           <MousePointerClick className="h-3 w-3" />
@@ -632,25 +640,6 @@ function FloatingAssistant() {
           {autoDetect && (
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
           )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setCapture(null);
-            setShowPermissions(false);
-            setShowAccountPanel(false);
-            setQuickInputHint(null);
-            setShowQuickInput((v) => !v);
-          }}
-          className={`no-drag rounded-full p-1.5 transition ${
-            showQuickInput
-              ? "bg-white/15 text-white"
-              : "text-slate-300 hover:bg-white/10 hover:text-white"
-          }`}
-          title="Paste URL or text"
-        >
-          <Link2 className="h-3.5 w-3.5" />
         </button>
 
         <button
@@ -665,16 +654,6 @@ function FloatingAssistant() {
 
         <button
           type="button"
-          onClick={() => void handleFullScreen()}
-          disabled={busyMode !== null}
-          className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
-          title="Capture full screen"
-        >
-          <Maximize2 className="h-3.5 w-3.5" />
-        </button>
-
-        <button
-          type="button"
           onClick={() => void window.contexta.openWorkspace("history")}
           className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
           title="Open Contexta Workspace (History & Studio)"
@@ -682,22 +661,22 @@ function FloatingAssistant() {
           <LayoutGrid className="h-3.5 w-3.5" />
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setCapture(null);
-            setShowQuickInput(false);
-            setShowAccountPanel(false);
-            setShowPermissions((v) => !v);
-          }}
-          className="no-drag relative rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
-          title="Permissions status"
-        >
-          <ShieldAlert className="h-3.5 w-3.5" />
-          {needsAttention && (
+        {needsAttention && (
+          <button
+            type="button"
+            onClick={() => {
+              setCapture(null);
+              setShowQuickInput(false);
+              setShowAccountPanel(false);
+              setShowPermissions((v) => !v);
+            }}
+            className="no-drag relative rounded-full p-1.5 text-amber-300 hover:bg-amber-500/15 transition"
+            title="macOS permissions required for full capture"
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
             <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400" />
-          )}
-        </button>
+          </button>
+        )}
 
         <button
           type="button"
@@ -707,14 +686,14 @@ function FloatingAssistant() {
             setShowPermissions(false);
             setShowAccountPanel((v) => !v);
           }}
-          className={`no-drag inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
+          className={`no-drag relative inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
             user
               ? userPlan === "pro"
                 ? "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
                 : "bg-white/10 text-slate-200 hover:bg-white/15"
               : "bg-white/5 text-slate-300 hover:bg-white/15"
           }`}
-          title={user ? "Account & plan" : "Sign in"}
+          title={user ? "Account, Tools & Plan" : "Sign in & Tools"}
         >
           {user ? (
             userPlan === "pro" ? (
@@ -960,6 +939,44 @@ function FloatingAssistant() {
             </button>
           </div>
 
+          <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-white/10">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAccountPanel(false);
+                setQuickInputHint(null);
+                setShowQuickInput(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 transition"
+            >
+              <Link2 className="h-3 w-3 text-indigo-300" />
+              Paste Text / URL
+            </button>
+            <button
+              type="button"
+              disabled={busyMode !== null}
+              onClick={() => {
+                setShowAccountPanel(false);
+                void handleFullScreen();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50 transition"
+            >
+              <Maximize2 className="h-3 w-3 text-purple-300" />
+              Full Screen
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAccountPanel(false);
+                setShowPermissions(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 transition"
+            >
+              <ShieldAlert className={`h-3 w-3 ${needsAttention ? "text-amber-400" : "text-emerald-400"}`} />
+              Permissions
+            </button>
+          </div>
+
           {!user ? (
             <DesktopSignInForm compact onSuccess={() => setShowAccountPanel(false)} />
           ) : (
@@ -1099,7 +1116,7 @@ function FloatingAssistant() {
             pinned={pinned}
             onChangePersona={handleChangePersona}
             onTogglePin={() => void handleTogglePin()}
-            onSendQuestion={(q) => void handleSendQuestion(q)}
+            onSendQuestion={(q, actionLabel) => void handleSendQuestion(q, actionLabel)}
             onSignIn={openDesktopSignIn}
             onUpgrade={() => void handleUpgradeToPro()}
             onCaptureRegionFallback={() => {
