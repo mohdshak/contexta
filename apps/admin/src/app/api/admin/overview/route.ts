@@ -10,9 +10,22 @@ import { adminErrorResponse, timestampToIso } from "@/lib/http";
 import type {
   AdminCaptureRecord,
   AdminOverviewResponse,
+  AdminPlanId,
   AdminUserRecord,
   DesktopReleaseConfig,
 } from "@/lib/types";
+
+const PLAN_MONTHLY_CREDITS: Record<AdminPlanId, number> = {
+  free: 15,
+  plus: 300,
+  pro: 1200,
+  max: 3500,
+};
+
+function normalizePlan(raw: unknown): AdminPlanId {
+  if (raw === "plus" || raw === "pro" || raw === "max") return raw;
+  return "free";
+}
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +117,15 @@ export async function GET(req: NextRequest) {
       const uData = userDocMap.get(uid) ?? {};
       const sData = settingsDocMap.get(uid) ?? {};
 
-      const plan = uData.plan === "pro" ? "pro" : "free";
+      const plan = normalizePlan(uData.plan);
+      const subCredits =
+        typeof uData.subscriptionCreditsRemaining === "number"
+          ? Math.max(0, Math.floor(uData.subscriptionCreditsRemaining))
+          : PLAN_MONTHLY_CREDITS[plan];
+      const topupCredits =
+        typeof uData.topupCreditsRemaining === "number"
+          ? Math.max(0, Math.floor(uData.topupCreditsRemaining))
+          : 0;
       const lastResetDate =
         typeof uData.lastResetDate === "string" ? uData.lastResetDate : "";
       const rawUsedToday =
@@ -117,7 +138,7 @@ export async function GET(req: NextRequest) {
       const desktopOnline =
         desktopConnected && desktopLastSeenMs > 0 && nowMs - desktopLastSeenMs < 5 * 60 * 1000;
 
-      if (plan === "pro") proUsers += 1;
+      if (plan !== "free") proUsers += 1;
       else freeUsers += 1;
       if (desktopOnline) onlineDesktops += 1;
       if (desktopConnected) totalDesktopLinked += 1;
@@ -130,6 +151,11 @@ export async function GET(req: NextRequest) {
           authUser?.email ||
           uid,
         plan,
+        subscriptionCreditsRemaining: subCredits,
+        topupCreditsRemaining: topupCredits,
+        totalCreditsRemaining: subCredits + topupCredits,
+        subscriptionStatus:
+          typeof uData.subscriptionStatus === "string" ? uData.subscriptionStatus : null,
         freeCapturesUsedToday: usedToday,
         lastResetDate,
         stripeCustomerId:
@@ -150,7 +176,7 @@ export async function GET(req: NextRequest) {
 
     users.sort((a, b) => {
       if (a.desktopOnline !== b.desktopOnline) return a.desktopOnline ? -1 : 1;
-      if (a.plan !== b.plan) return a.plan === "pro" ? -1 : 1;
+      if ((a.plan !== "free") !== (b.plan !== "free")) return a.plan !== "free" ? -1 : 1;
       const tA = a.lastSignInAt ? Date.parse(a.lastSignInAt) : 0;
       const tB = b.lastSignInAt ? Date.parse(b.lastSignInAt) : 0;
       return tB - tA;

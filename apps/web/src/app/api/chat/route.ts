@@ -1,6 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { AuthError, verifyBearerToken } from "@/lib/auth";
+import {
+  AuthError,
+  InsufficientCreditsError,
+  applyCreditSpendInTx,
+  ensureUserRecord,
+  verifyBearerToken,
+} from "@/lib/auth";
+import { CREDIT_COSTS, getGeminiModelOrderForPlan, isPaidPlan } from "@/lib/billing";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { generateFollowUpReply } from "@/lib/gemini";
 import { resolvePersonaPrompt } from "@/lib/personas";
@@ -31,8 +38,26 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getAdminDb();
+    const userState = await ensureUserRecord(uid, decoded.email ?? "");
+    const creditCost = CREDIT_COSTS.chat_followup;
+
+    if (userState.totalCreditsRemaining < creditCost) {
+      return NextResponse.json(
+        {
+          error: "INSUFFICIENT_CREDITS",
+          requiredCredits: creditCost,
+          remainingCredits: userState.totalCreditsRemaining,
+          upgradeRequired: true,
+        },
+        { status: 402 }
+      );
+    }
+
     const captureRef = db.collection("captures").doc(captureId);
-    const captureSnap = await captureRef.get();
+    const [captureSnap, settingsSnap] = await Promise.all([
+      captureRef.get(),
+      db.collection("settings").doc(uid).get(),
+    ]);
 
     if (!captureSnap.exists) {
       return NextResponse.json({ error: "CAPTURE_NOT_FOUND" }, { status: 404 });
@@ -43,12 +68,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
     }
 
-    const [userSnap, settingsSnap] = await Promise.all([
-      db.collection("users").doc(uid).get(),
-      db.collection("settings").doc(uid).get(),
-    ]);
-
-    const isPro = userSnap.data()?.plan === "pro";
     const customSystemPrompt =
       typeof settingsSnap.data()?.customSystemPrompt === "string"
         ? (settingsSnap.data()?.customSystemPrompt as string)
@@ -57,7 +76,7 @@ export async function POST(req: NextRequest) {
     const { systemInstruction } = resolvePersonaPrompt(
       (capture.personaUsed as PersonaId | undefined) ?? "strategist",
       customSystemPrompt,
-      isPro
+      isPaidPlan(userState.plan)
     );
 
     const history = Array.isArray(capture.messages) ? (capture.messages as ChatMessage[]) : [];
@@ -76,21 +95,57 @@ export async function POST(req: NextRequest) {
       history,
       question,
       personaInstruction: systemInstruction,
+      preferredModels: getGeminiModelOrderForPlan(userState.plan),
     });
 
     const savedUserContent = actionLabel || question;
     const now = Timestamp.now();
-    await captureRef.update({
-      messages: FieldValue.arrayUnion(
-        { role: "user", content: savedUserContent, createdAt: now },
-        { role: "assistant", content: answer, createdAt: now }
-      ),
+    const userRef = db.collection("users").doc(uid);
+
+    const creditSummary = await db.runTransaction(async (tx) => {
+      const userSnap = await tx.get(userRef);
+      const userData = userSnap.data() ?? {};
+      const nextCredits = applyCreditSpendInTx({
+        tx,
+        db,
+        uid,
+        userData,
+        cost: creditCost,
+        reason: actionLabel ? `AI Action: ${actionLabel}` : "Follow-up chat",
+      });
+
+      tx.update(captureRef, {
+        messages: FieldValue.arrayUnion(
+          { role: "user", content: savedUserContent, createdAt: now },
+          { role: "assistant", content: answer, createdAt: now }
+        ),
+      });
+
+      return nextCredits;
     });
 
-    return NextResponse.json({ answer });
+    return NextResponse.json({
+      answer,
+      creditsUsed: creditCost,
+      totalCreditsRemaining: creditSummary.totalCreditsRemaining,
+      subscriptionCreditsRemaining: creditSummary.subscriptionCreditsRemaining,
+      topupCreditsRemaining: creditSummary.topupCreditsRemaining,
+      plan: creditSummary.plan,
+    });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    if (err instanceof InsufficientCreditsError) {
+      return NextResponse.json(
+        {
+          error: "INSUFFICIENT_CREDITS",
+          requiredCredits: err.requiredCredits,
+          remainingCredits: err.remainingCredits,
+          upgradeRequired: true,
+        },
+        { status: 402 }
+      );
     }
     console.error("[POST /api/chat] Error:", err);
     return NextResponse.json(

@@ -2,7 +2,10 @@ export type CaptureMode = "text" | "url" | "region" | "screen";
 
 export type PersonaId = "strategist" | "builder" | "eli5" | "custom";
 
-export type UserPlan = "free" | "pro";
+export type UserPlan = "free" | "plus" | "pro" | "max";
+export type PaidPlanId = Exclude<UserPlan, "free">;
+export type PackId = "pack_100" | "pack_500" | "pack_1500";
+export type WorkspaceTabId = "history" | "studio" | "billing";
 
 export interface PermissionStatus {
   platform: string;
@@ -34,6 +37,11 @@ export interface AnalyzeResult {
   suggestedQuestions: string[];
   suggestedActions?: SuggestedActionItem[];
   remainingQuota: number | null;
+  creditsUsed?: number;
+  subscriptionCreditsRemaining?: number;
+  topupCreditsRemaining?: number;
+  totalCreditsRemaining?: number;
+  plan?: UserPlan;
 }
 
 export interface ChatMessageItem {
@@ -44,6 +52,13 @@ export interface ChatMessageItem {
 export interface UserProfileState {
   email: string;
   plan: UserPlan;
+  subscriptionCreditsRemaining: number;
+  topupCreditsRemaining: number;
+  totalCreditsRemaining: number;
+  creditResetCycle?: string;
+  subscriptionStatus?: string | null;
+  currentPeriodEnd?: string | null;
+  cancelAtPeriodEnd?: boolean;
   freeCapturesUsedToday: number;
   lastResetDate: string;
 }
@@ -112,7 +127,7 @@ export interface ContextaDesktopAPI {
   openStripeCheckout: (
     checkoutUrl: string
   ) => Promise<{ status: "success" | "cancelled" | "closed" }>;
-  openWorkspace: (tab?: "history" | "studio") => Promise<void>;
+  openWorkspace: (tab?: WorkspaceTabId) => Promise<void>;
   installAppUpdate?: (
     downloadUrl: string
   ) => Promise<
@@ -129,7 +144,7 @@ export interface ContextaDesktopAPI {
   onClipboardImage: (cb: (payload: ClipboardImageEvent) => void) => () => void;
   onCropSnapshot: (cb: (payload: CropSnapshotPayload) => void) => () => void;
   onAuthToken: (cb: (customToken: string) => void) => () => void;
-  onWorkspaceTab: (cb: (tab: "history" | "studio") => void) => () => void;
+  onWorkspaceTab: (cb: (tab: WorkspaceTabId) => void) => () => void;
   onCheckoutStatus: (cb: (status: "success" | "cancelled") => void) => () => void;
   onAutoDetectStatus?: (cb: (payload: { enabled: boolean; axTrusted: boolean }) => void) => () => void;
   onUpdateProgress?: (

@@ -17,8 +17,8 @@ export function UpgradeBanner() {
         <div className="flex items-center gap-2.5">
           <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
           <span>
-            Payment complete! <strong>Contexta Pro</strong> unlocks automatically inside your
-            Desktop app.
+            Payment complete! Your updated plan &amp; credits unlock automatically inside your Desktop
+            app.
           </span>
         </div>
         <a

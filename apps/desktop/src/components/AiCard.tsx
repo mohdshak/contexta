@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { insertTextOrCopy, resolveSuggestedActions } from "../lib/actions";
+import { isPaidPlan } from "../lib/billing";
 import { MarkdownView } from "./MarkdownView";
 import type {
   AnalyzeResult,
@@ -255,7 +256,7 @@ export function AiCard({
           </span>
           {PERSONAS.map((item) => {
             const active = item.id === persona;
-            const locked = item.id === "custom" && userPlan !== "pro";
+            const locked = item.id === "custom" && !isPaidPlan(userPlan);
             return (
               <button
                 key={item.id}
@@ -273,7 +274,7 @@ export function AiCard({
                     ? "bg-indigo-500 text-white shadow-sm"
                     : "bg-white/5 text-slate-300 hover:bg-white/10"
                 }`}
-                title={locked ? "Custom personas require Contexta Pro" : `Switch to ${item.label}`}
+                title={locked ? "Custom personas unlock on Plus, Pro & Max" : `Switch to ${item.label}`}
               >
                 <span>{item.label}</span>
                 {locked && <Crown className="h-2.5 w-2.5 text-amber-400" />}
@@ -284,7 +285,7 @@ export function AiCard({
 
         {analysis?.remainingQuota !== undefined && analysis.remainingQuota !== null && (
           <span className="text-[10px] text-slate-400 shrink-0">
-            {analysis.remainingQuota}/5 left
+            {analysis.remainingQuota.toLocaleString()} cr left
           </span>
         )}
       </div>
@@ -330,7 +331,7 @@ export function AiCard({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 transition"
               >
                 <Crown className="h-3.5 w-3.5" />
-                Upgrade to Contexta Pro
+                View Plans &amp; Add Credits
               </button>
             )}
 

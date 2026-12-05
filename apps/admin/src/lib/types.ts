@@ -1,9 +1,14 @@
 export type AdminTab = "overview" | "users" | "desktop" | "stripe" | "ai";
+export type AdminPlanId = "free" | "plus" | "pro" | "max";
 
 export interface AdminUserRecord {
   uid: string;
   email: string;
-  plan: "free" | "pro";
+  plan: AdminPlanId;
+  subscriptionCreditsRemaining: number;
+  topupCreditsRemaining: number;
+  totalCreditsRemaining: number;
+  subscriptionStatus: string | null;
   freeCapturesUsedToday: number;
   lastResetDate: string;
   stripeCustomerId: string | null;

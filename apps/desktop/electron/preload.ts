@@ -119,7 +119,7 @@ contextBridge.exposeInMainWorld("contexta", {
   ): Promise<{ status: "success" | "cancelled" | "closed" }> =>
     ipcRenderer.invoke("contexta:open-stripe-checkout", checkoutUrl),
 
-  openWorkspace: (tab?: "history" | "studio"): Promise<void> =>
+  openWorkspace: (tab?: "history" | "studio" | "billing"): Promise<void> =>
     ipcRenderer.invoke("contexta:open-workspace", tab),
 
   installAppUpdate: (
@@ -161,7 +161,7 @@ contextBridge.exposeInMainWorld("contexta", {
   onAuthToken: (cb: (customToken: string) => void) =>
     subscribe("contexta:auth-token", cb),
 
-  onWorkspaceTab: (cb: (tab: "history" | "studio") => void) =>
+  onWorkspaceTab: (cb: (tab: "history" | "studio" | "billing") => void) =>
     subscribe("contexta:workspace-tab", cb),
 
   onCheckoutStatus: (cb: (status: "success" | "cancelled") => void) =>

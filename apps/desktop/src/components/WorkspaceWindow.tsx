@@ -4,7 +4,9 @@ import {
   ArrowUpRight,
   Bookmark,
   Check,
+  Coins,
   Copy,
+  CreditCard,
   Crown,
   Download,
   History,
@@ -20,11 +22,10 @@ import {
   Wand2,
 } from "lucide-react";
 import { insertTextOrCopy, resolveSuggestedActions } from "../lib/actions";
-import {
-  createCheckoutUrl,
-  sendFollowUpRequest,
-} from "../lib/api";
+import { QuotaExceededError, sendFollowUpRequest } from "../lib/api";
+import { PLAN_LABELS, isPaidPlan } from "../lib/billing";
 import { useDesktopUpdater } from "../lib/useDesktopUpdater";
+import { BillingTab } from "./BillingTab";
 import { DesktopSignInForm } from "./DesktopSignInForm";
 import {
   type DesktopCaptureItem,
@@ -40,7 +41,13 @@ import {
   subscribeUserSettings,
   updateDesktopPresence,
 } from "../lib/firebase";
-import type { CaptureMode, PersonaId, UserProfileState, UserSettingsState } from "../types";
+import type {
+  CaptureMode,
+  PersonaId,
+  UserProfileState,
+  UserSettingsState,
+  WorkspaceTabId,
+} from "../types";
 import { MarkdownView } from "./MarkdownView";
 
 const PERSONA_CHOICES: {
@@ -74,7 +81,7 @@ const PERSONA_CHOICES: {
   },
 ];
 
-export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "history" | "studio" }) {
+export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: WorkspaceTabId }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(() => !isFirebaseConfigured());
   const [profile, setProfile] = useState<UserProfileState | null>(null);
@@ -86,7 +93,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
   const [captures, setCaptures] = useState<DesktopCaptureItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<"history" | "studio">(initialTab);
+  const [tab, setTab] = useState<WorkspaceTabId>(initialTab);
   const [searchTerm, setSearchTerm] = useState("");
   const [modeFilter, setModeFilter] = useState<"all" | CaptureMode>("all");
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "7d" | "30d">("all");
@@ -97,9 +104,9 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
   const [sendingChat, setSendingChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [upgrading, setUpgrading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [checkoutBanner, setCheckoutBanner] = useState<string | null>(null);
+  const [checkoutSignal, setCheckoutSignal] = useState(0);
 
   const updater = useDesktopUpdater();
 
@@ -119,7 +126,8 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
     });
     const unsubCheckout = window.contexta.onCheckoutStatus((status) => {
       if (status === "success") {
-        setCheckoutBanner("Payment complete! Contexta Pro is unlocking now.");
+        setCheckoutSignal((n) => n + 1);
+        setCheckoutBanner("Payment complete! Your plan & credit balance are updating.");
       } else if (status === "cancelled") {
         setCheckoutBanner("Checkout cancelled.");
       }
@@ -189,24 +197,16 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
     filteredCaptures.find((c) => c.id === selectedId) ?? filteredCaptures[0] ?? null;
 
   const userPlan = profile?.plan ?? "free";
-  const usedToday = profile?.freeCapturesUsedToday ?? 0;
+  const paidPlan = isPaidPlan(userPlan);
+  const totalCredits = profile?.totalCreditsRemaining ?? 0;
 
   const activePersona = draftPersona ?? settings.activePersona;
   const customSystemPrompt = draftCustomPrompt ?? settings.customSystemPrompt;
   const autoSuggest = draftAutoSuggest ?? settings.autoSuggest;
 
-  async function handleUpgrade() {
+  function openBillingTab() {
     setBannerError(null);
-    setCheckoutBanner(null);
-    setUpgrading(true);
-    try {
-      const checkoutUrl = await createCheckoutUrl();
-      await window.contexta.openStripeCheckout(checkoutUrl);
-    } catch (err) {
-      setBannerError(err instanceof Error ? err.message : "Failed to start Stripe Checkout.");
-    } finally {
-      setUpgrading(false);
-    }
+    setTab("billing");
   }
 
   async function handleSignOut() {
@@ -238,7 +238,11 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
     try {
       await sendFollowUpRequest(selectedCapture.id, trimmed, actionLabel);
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : "Failed to send follow-up.");
+      if (err instanceof QuotaExceededError) {
+        setChatError(`${err.message} Open the Billing & Credits tab above to top up.`);
+      } else {
+        setChatError(err instanceof Error ? err.message : "Failed to send follow-up.");
+      }
     } finally {
       setSendingChat(false);
     }
@@ -301,7 +305,19 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
                 }`}
               >
                 <Sliders className="h-3.5 w-3.5" />
-                Customization Studio
+                Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("billing")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
+                  tab === "billing"
+                    ? "bg-indigo-500 text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                Billing &amp; Credits
               </button>
             </nav>
           )}
@@ -320,33 +336,31 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
 
           {user && (
             <>
-              <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs">
-                {userPlan === "pro" ? (
-                  <>
-                    <Crown className="h-3.5 w-3.5 text-amber-400" />
-                    <span className="text-amber-200 font-medium">Contexta Pro · Unlimited</span>
-                  </>
+              <button
+                type="button"
+                onClick={openBillingTab}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs hover:bg-white/10 transition"
+                title="Open Billing & Credits"
+              >
+                {paidPlan ? (
+                  <Crown className="h-3.5 w-3.5 text-amber-400" />
                 ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-                    <span className="text-slate-300">
-                      Free · <strong className="text-white">{usedToday}/5</strong> today
-                    </span>
-                  </>
+                  <Coins className="h-3.5 w-3.5 text-indigo-400" />
                 )}
-              </div>
+                <span className="text-slate-200 font-medium">
+                  {PLAN_LABELS[userPlan]} ·{" "}
+                  <strong className="text-white">{totalCredits.toLocaleString()}</strong> cr
+                </span>
+              </button>
 
-              {userPlan !== "pro" && (
-                <button
-                  type="button"
-                  disabled={upgrading}
-                  onClick={() => void handleUpgrade()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 transition"
-                >
-                  <Crown className="h-3.5 w-3.5" />
-                  {upgrading ? "Opening..." : "Upgrade to Pro"}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={openBillingTab}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 transition"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                {paidPlan ? "Add Credits" : "Upgrade"}
+              </button>
 
               <span className="hidden md:inline text-xs text-slate-400 px-1">
                 {profile?.email || user.email}
@@ -462,6 +476,8 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
             <DesktopSignInForm />
           </div>
         </div>
+      ) : tab === "billing" ? (
+        <BillingTab profile={profile} checkoutSignal={checkoutSignal} />
       ) : tab === "studio" ? (
         <div className="flex-1 overflow-y-auto contexta-scroll p-6">
           <div className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-slate-900/60 p-6 space-y-6">
@@ -489,14 +505,14 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
             <div className="grid gap-3 sm:grid-cols-2">
               {PERSONA_CHOICES.map((choice) => {
                 const selected = activePersona === choice.id;
-                const locked = choice.proOnly && userPlan !== "pro";
+                const locked = choice.proOnly && !paidPlan;
                 return (
                   <button
                     key={choice.id}
                     type="button"
                     onClick={() => {
                       if (locked) {
-                        void handleUpgrade();
+                        openBillingTab();
                         return;
                       }
                       setDraftPersona(choice.id);
@@ -512,7 +528,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
                       {choice.proOnly && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 text-[10px] font-medium text-amber-300">
                           <Crown className="h-2.5 w-2.5" />
-                          Pro
+                          Plus+
                         </span>
                       )}
                     </div>
@@ -529,26 +545,26 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: "hist
                 <label htmlFor="desktop-custom-prompt" className="text-xs font-medium text-slate-200">
                   Custom System Prompt
                 </label>
-                {userPlan !== "pro" && (
+                {!paidPlan && (
                   <button
                     type="button"
-                    onClick={() => void handleUpgrade()}
+                    onClick={openBillingTab}
                     className="text-xs font-medium text-amber-300 hover:text-amber-200"
                   >
-                    Unlock with Contexta Pro →
+                    Unlock with Plus, Pro or Max →
                   </button>
                 )}
               </div>
               <textarea
                 id="desktop-custom-prompt"
                 rows={4}
-                disabled={userPlan !== "pro"}
+                disabled={!paidPlan}
                 value={customSystemPrompt}
                 onChange={(e) => setDraftCustomPrompt(e.target.value)}
                 placeholder={
-                  userPlan === "pro"
+                  paidPlan
                     ? "e.g., You are my senior staff engineer and strategist..."
-                    : "Upgrade to Contexta Pro to define a custom system prompt."
+                    : "Upgrade to Plus, Pro, or Max to define a custom system prompt."
                 }
                 className="w-full rounded-xl border border-white/10 bg-slate-950/80 p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
               />

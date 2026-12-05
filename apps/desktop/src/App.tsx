@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import {
   ArrowUpCircle,
+  Coins,
+  CreditCard,
   Crop,
   Crown,
   ExternalLink,
@@ -27,14 +29,15 @@ import { DesktopSignInForm } from "./components/DesktopSignInForm";
 import { PermissionCard } from "./components/PermissionCard";
 import { WorkspaceWindow } from "./components/WorkspaceWindow";
 import {
+  API_BASE_URL,
   AuthRequiredError,
   PayloadTooLargeError,
   QuotaExceededError,
   UrlRequiresCaptureError,
   analyzeCaptureRequest,
-  createCheckoutUrl,
   sendFollowUpRequest,
 } from "./lib/api";
+import { PLAN_LABELS, isPaidPlan } from "./lib/billing";
 import {
   setCapturePinned,
   signInDesktopWithCustomToken,
@@ -402,18 +405,19 @@ function FloatingAssistant() {
     setShowAccountPanel(true);
   }
 
-  async function handleUpgradeToPro() {
+  function openBillingPlans() {
     setErrorBanner(null);
     if (!user) {
       openDesktopSignIn();
       return;
     }
-    try {
-      const checkoutUrl = await createCheckoutUrl();
-      await window.contexta.openStripeCheckout(checkoutUrl);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to start checkout.");
-    }
+    setShowAccountPanel(false);
+    void window.contexta.openExternal(`${API_BASE_URL}/billing`);
+  }
+
+  function openWorkspaceBilling() {
+    setShowAccountPanel(false);
+    void window.contexta.openWorkspace("billing");
   }
 
   async function handleSmartCapture() {
@@ -595,7 +599,10 @@ function FloatingAssistant() {
   }
 
   const userPlan = profile?.plan ?? "free";
-  const freeRemaining = Math.max(0, 5 - (profile?.freeCapturesUsedToday ?? 0));
+  const paidPlan = isPaidPlan(userPlan);
+  const subCredits = profile?.subscriptionCreditsRemaining ?? 0;
+  const topupCredits = profile?.topupCreditsRemaining ?? 0;
+  const totalCredits = profile?.totalCreditsRemaining ?? 0;
   const needsAttention =
     permissions?.platform === "darwin" &&
     (permissions.screen !== "granted" || !permissions.accessibility);
@@ -722,23 +729,23 @@ function FloatingAssistant() {
           }}
           className={`no-drag relative inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
             user
-              ? userPlan === "pro"
+              ? paidPlan
                 ? "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
                 : "bg-white/10 text-slate-200 hover:bg-white/15"
               : "bg-white/5 text-slate-300 hover:bg-white/15"
           }`}
-          title={user ? "Account, Tools & Plan" : "Sign in & Tools"}
+          title={user ? `${PLAN_LABELS[userPlan]} Plan · ${totalCredits.toLocaleString()} credits` : "Sign in & Tools"}
         >
           {user ? (
-            userPlan === "pro" ? (
+            paidPlan ? (
               <>
                 <Crown className="h-3 w-3 text-amber-400" />
-                <span>Pro</span>
+                <span>{totalCredits.toLocaleString()}</span>
               </>
             ) : (
               <>
                 <UserIcon className="h-3 w-3" />
-                <span>{freeRemaining}/5</span>
+                <span>{totalCredits.toLocaleString()} cr</span>
               </>
             )
           ) : (
@@ -956,12 +963,19 @@ function FloatingAssistant() {
               <div className="text-xs font-semibold text-white">
                 {user ? profile?.email || user.email || "Signed in" : "Sign in to Contexta"}
               </div>
-              <div className="text-[11px] text-slate-400">
-                {user
-                  ? userPlan === "pro"
-                    ? "Contexta Pro — Unlimited captures & custom personas"
-                    : `Free Plan — ${freeRemaining} of 5 captures remaining today`
-                  : "Sign in directly with email/password or Google."}
+              <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                {user ? (
+                  <>
+                    <Coins className="h-3 w-3 text-amber-400 shrink-0" />
+                    <span>
+                      {PLAN_LABELS[userPlan]} Plan ·{" "}
+                      <strong className="text-white">{totalCredits.toLocaleString()} credits</strong>{" "}
+                      ({subCredits.toLocaleString()} plan + {topupCredits.toLocaleString()} add-on)
+                    </span>
+                  </>
+                ) : (
+                  "Sign in directly with email/password or Google."
+                )}
               </div>
             </div>
             <button
@@ -977,16 +991,22 @@ function FloatingAssistant() {
             <DesktopSignInForm compact onSuccess={() => setShowAccountPanel(false)} />
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              {userPlan !== "pro" && (
-                <button
-                  type="button"
-                  onClick={() => void handleUpgradeToPro()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 transition"
-                >
-                  <Crown className="h-3.5 w-3.5" />
-                  Upgrade to Pro
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={openWorkspaceBilling}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 transition"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                {paidPlan ? "Plans & Add Credits" : "Upgrade & Add Credits"}
+              </button>
+              <button
+                type="button"
+                onClick={openBillingPlans}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                Web Billing
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1127,7 +1147,7 @@ function FloatingAssistant() {
             onTogglePin={() => void handleTogglePin()}
             onSendQuestion={(q, actionLabel) => void handleSendQuestion(q, actionLabel)}
             onSignIn={openDesktopSignIn}
-            onUpgrade={() => void handleUpgradeToPro()}
+            onUpgrade={openWorkspaceBilling}
             onCaptureRegionFallback={() => {
               setCapture(null);
               void handleRegionCrop();
@@ -1155,7 +1175,11 @@ export default function App() {
   }
 
   if (hash.startsWith("#/workspace")) {
-    const initialTab = hash.includes("tab=studio") ? "studio" : "history";
+    const initialTab = hash.includes("tab=studio")
+      ? "studio"
+      : hash.includes("tab=billing")
+        ? "billing"
+        : "history";
     return <WorkspaceWindow initialTab={initialTab} />;
   }
 

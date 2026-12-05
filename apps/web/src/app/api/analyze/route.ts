@@ -2,11 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import {
   AuthError,
-  FREE_DAILY_QUOTA,
+  InsufficientCreditsError,
+  applyCreditSpendInTx,
   ensureUserRecord,
-  getUtcDateString,
   verifyBearerToken,
 } from "@/lib/auth";
+import {
+  getCreditCostForMode,
+  getGeminiModelOrderForPlan,
+  isPaidPlan,
+} from "@/lib/billing";
 import { getAdminDb } from "@/lib/firebase-admin";
 import {
   InvalidInputError,
@@ -55,10 +60,16 @@ export async function POST(req: NextRequest) {
 
     const db = getAdminDb();
     const userState = await ensureUserRecord(uid, email);
+    const creditCost = getCreditCostForMode(body.mode);
 
-    if (userState.plan === "free" && userState.freeCapturesUsedToday >= FREE_DAILY_QUOTA) {
+    if (userState.totalCreditsRemaining < creditCost) {
       return NextResponse.json(
-        { error: "QUOTA_EXCEEDED", upgradeRequired: true },
+        {
+          error: "INSUFFICIENT_CREDITS",
+          requiredCredits: creditCost,
+          remainingCredits: userState.totalCreditsRemaining,
+          upgradeRequired: true,
+        },
         { status: 402 }
       );
     }
@@ -79,7 +90,7 @@ export async function POST(req: NextRequest) {
     const { personaUsed, systemInstruction } = resolvePersonaPrompt(
       requestedPersona,
       customSystemPrompt,
-      userState.plan === "pro"
+      isPaidPlan(userState.plan)
     );
 
     const analysis = await analyzeCapture({
@@ -88,35 +99,25 @@ export async function POST(req: NextRequest) {
       url: body.url,
       imageBase64: body.imageBase64,
       personaInstruction: systemInstruction,
+      preferredModels: getGeminiModelOrderForPlan(userState.plan),
     });
 
     const userRef = db.collection("users").doc(uid);
     const captureRef = db.collection("captures").doc();
-    const todayUtc = getUtcDateString();
     const sourcePreview = buildSourcePreview(body as AnalyzeRequestBody);
 
-    const remainingQuota = await db.runTransaction(async (tx) => {
+    const creditSummary = await db.runTransaction(async (tx) => {
       const userSnap = await tx.get(userRef);
       const userData = userSnap.data() ?? {};
-      const plan = userData.plan === "pro" ? "pro" : "free";
-      const lastResetDate =
-        typeof userData.lastResetDate === "string" ? userData.lastResetDate : todayUtc;
-      const usedToday =
-        lastResetDate === todayUtc && typeof userData.freeCapturesUsedToday === "number"
-          ? userData.freeCapturesUsedToday
-          : 0;
-
-      if (plan === "free" && usedToday >= FREE_DAILY_QUOTA) {
-        throw new Error("QUOTA_EXCEEDED");
-      }
-
-      if (plan === "free") {
-        const nextUsed = usedToday + 1;
-        tx.update(userRef, {
-          freeCapturesUsedToday: nextUsed,
-          lastResetDate: todayUtc,
-        });
-      }
+      const nextCredits = applyCreditSpendInTx({
+        tx,
+        db,
+        uid,
+        userData,
+        cost: creditCost,
+        reason: `Capture (${body.mode})`,
+        incrementDailyCounter: true,
+      });
 
       const sourceContent =
         body.mode === "text" && body.content ? body.content.trim().slice(0, 6000) : undefined;
@@ -132,6 +133,7 @@ export async function POST(req: NextRequest) {
         suggestedActions: analysis.suggestedActions,
         messages: [],
         pinned: false,
+        creditsUsed: creditCost,
         createdAt: FieldValue.serverTimestamp(),
       });
 
@@ -144,7 +146,7 @@ export async function POST(req: NextRequest) {
         { merge: true }
       );
 
-      return plan === "pro" ? null : Math.max(0, FREE_DAILY_QUOTA - (usedToday + 1));
+      return nextCredits;
     });
 
     return NextResponse.json({
@@ -152,7 +154,12 @@ export async function POST(req: NextRequest) {
       expandedContext: analysis.expandedContext,
       suggestedQuestions: analysis.suggestedQuestions,
       suggestedActions: analysis.suggestedActions,
-      remainingQuota,
+      creditsUsed: creditCost,
+      remainingQuota: creditSummary.totalCreditsRemaining,
+      totalCreditsRemaining: creditSummary.totalCreditsRemaining,
+      subscriptionCreditsRemaining: creditSummary.subscriptionCreditsRemaining,
+      topupCreditsRemaining: creditSummary.topupCreditsRemaining,
+      plan: creditSummary.plan,
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -164,9 +171,16 @@ export async function POST(req: NextRequest) {
     if (err instanceof InvalidInputError) {
       return NextResponse.json({ error: "INVALID_INPUT", message: err.message }, { status: 400 });
     }
-    if (err instanceof Error && err.message === "QUOTA_EXCEEDED") {
+    if (err instanceof InsufficientCreditsError || (err instanceof Error && err.message === "QUOTA_EXCEEDED")) {
+      const requiredCredits = err instanceof InsufficientCreditsError ? err.requiredCredits : 1;
+      const remainingCredits = err instanceof InsufficientCreditsError ? err.remainingCredits : 0;
       return NextResponse.json(
-        { error: "QUOTA_EXCEEDED", upgradeRequired: true },
+        {
+          error: "INSUFFICIENT_CREDITS",
+          requiredCredits,
+          remainingCredits,
+          upgradeRequired: true,
+        },
         { status: 402 }
       );
     }

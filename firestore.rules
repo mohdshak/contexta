@@ -12,6 +12,10 @@ service cloud.firestore {
       allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if false; // Created via authenticated /api/analyze route
     }
+    match /credit_ledger/{entryId} {
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow write: if false; // Written strictly via Firebase Admin
+    }
   }
 }
 

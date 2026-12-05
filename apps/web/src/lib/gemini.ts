@@ -8,10 +8,14 @@ const FALLBACK_MODELS = [PRIMARY_MODEL, "gemini-3.5-flash", "gemini-3.8-flash"].
 
 async function generateWithFallback(
   ai: GoogleGenAI,
-  request: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">
+  request: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
+  preferredModels?: string[]
 ) {
+  const models = (preferredModels && preferredModels.length > 0 ? preferredModels : FALLBACK_MODELS).filter(
+    (m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx
+  );
   let lastError: unknown;
-  for (const model of FALLBACK_MODELS) {
+  for (const model of models) {
     try {
       return await ai.models.generateContent({
         model,
@@ -244,9 +248,10 @@ export async function analyzeCapture(params: {
   url?: string;
   imageBase64?: string;
   personaInstruction: string;
+  preferredModels?: string[];
 }): Promise<AnalyzeOutput> {
   const ai = getGeminiClient();
-  const { mode, content, url, imageBase64, personaInstruction } = params;
+  const { mode, content, url, imageBase64, personaInstruction, preferredModels } = params;
 
   const responseSchema = {
     type: Type.OBJECT,
@@ -296,17 +301,21 @@ export async function analyzeCapture(params: {
     }
     const parsedUrl = validatePublicUrl(url);
 
-    const response = await generateWithFallback(ai, {
-      contents: [
-        `Analyze the web page or PDF at this URL: ${parsedUrl.toString()}`,
-        "Return ONLY valid JSON matching this exact shape (no markdown fences):",
-        '{"expandedContext": "<markdown explanation>", "suggestedQuestions": ["<q1>", "<q2>", "<q3>"], "suggestedActions": [{"id": "tldr", "label": "<2-3 word label>", "prompt": "<action instruction>", "insertable": false}]}',
-      ].join("\n\n"),
-      config: {
-        systemInstruction: `${personaInstruction} Use the url_context tool to inspect the provided URL. If the URL is behind a login wall, paywall, or cannot be read, respond briefly explaining retrieval failed.`,
-        tools: [{ urlContext: {} }],
+    const response = await generateWithFallback(
+      ai,
+      {
+        contents: [
+          `Analyze the web page or PDF at this URL: ${parsedUrl.toString()}`,
+          "Return ONLY valid JSON matching this exact shape (no markdown fences):",
+          '{"expandedContext": "<markdown explanation>", "suggestedQuestions": ["<q1>", "<q2>", "<q3>"], "suggestedActions": [{"id": "tldr", "label": "<2-3 word label>", "prompt": "<action instruction>", "insertable": false}]}',
+        ].join("\n\n"),
+        config: {
+          systemInstruction: `${personaInstruction} Use the url_context tool to inspect the provided URL. If the URL is behind a login wall, paywall, or cannot be read, respond briefly explaining retrieval failed.`,
+          tools: [{ urlContext: {} }],
+        },
       },
-    });
+      preferredModels
+    );
 
     const candidate = response.candidates?.[0];
     const urlMetaList = candidate?.urlContextMetadata?.urlMetadata ?? [];
@@ -335,20 +344,24 @@ export async function analyzeCapture(params: {
       throw new InvalidInputError("Text content is required for text mode.");
     }
 
-    const response = await generateWithFallback(ai, {
-      contents: [
-        "Analyze and expand the meaning of the following captured text snippet:",
-        "---",
-        content.trim(),
-        "---",
-        "Provide a clear Markdown breakdown in `expandedContext`, 3 tailored `suggestedQuestions`, and 2 to 4 content-aware `suggestedActions` (for example Draft Reply, Write Fix, Translate, Extract Tasks, or TL;DR).",
-      ].join("\n"),
-      config: {
-        systemInstruction: personaInstruction,
-        responseMimeType: "application/json",
-        responseSchema,
+    const response = await generateWithFallback(
+      ai,
+      {
+        contents: [
+          "Analyze and expand the meaning of the following captured text snippet:",
+          "---",
+          content.trim(),
+          "---",
+          "Provide a clear Markdown breakdown in `expandedContext`, 3 tailored `suggestedQuestions`, and 2 to 4 content-aware `suggestedActions` (for example Draft Reply, Write Fix, Translate, Extract Tasks, or TL;DR).",
+        ].join("\n"),
+        config: {
+          systemInstruction: personaInstruction,
+          responseMimeType: "application/json",
+          responseSchema,
+        },
       },
-    });
+      preferredModels
+    );
 
     return parseJsonWithFenceFallback(response.text ?? "");
   }
@@ -364,22 +377,26 @@ export async function analyzeCapture(params: {
         ? "cropped screen region / UI screenshot"
         : "full window or display screenshot";
 
-    const response = await generateWithFallback(ai, {
-      contents: [
-        {
-          inlineData: {
-            mimeType,
-            data,
+    const response = await generateWithFallback(
+      ai,
+      {
+        contents: [
+          {
+            inlineData: {
+              mimeType,
+              data,
+            },
           },
+          `Analyze this ${scopeLabel}. Identify what is shown (text, UI, charts, code, pricing, or errors), explain the underlying context in structured Markdown in \`expandedContext\`, propose 3 sharp \`suggestedQuestions\`, and generate 2 to 4 tailored \`suggestedActions\` (such as Extract Text, Extract Table, Write Fix, Draft Reply, or TL;DR).`,
+        ],
+        config: {
+          systemInstruction: personaInstruction,
+          responseMimeType: "application/json",
+          responseSchema,
         },
-        `Analyze this ${scopeLabel}. Identify what is shown (text, UI, charts, code, pricing, or errors), explain the underlying context in structured Markdown in \`expandedContext\`, propose 3 sharp \`suggestedQuestions\`, and generate 2 to 4 tailored \`suggestedActions\` (such as Extract Text, Extract Table, Write Fix, Draft Reply, or TL;DR).`,
-      ],
-      config: {
-        systemInstruction: personaInstruction,
-        responseMimeType: "application/json",
-        responseSchema,
       },
-    });
+      preferredModels
+    );
 
     return parseJsonWithFenceFallback(response.text ?? "");
   }
@@ -394,9 +411,18 @@ export async function generateFollowUpReply(params: {
   history: ChatMessage[];
   question: string;
   personaInstruction: string;
+  preferredModels?: string[];
 }): Promise<string> {
   const ai = getGeminiClient();
-  const { mode, sourcePreview, expandedContext, history, question, personaInstruction } = params;
+  const {
+    mode,
+    sourcePreview,
+    expandedContext,
+    history,
+    question,
+    personaInstruction,
+    preferredModels,
+  } = params;
 
   const transcript = history
     .slice(-12)
@@ -415,12 +441,16 @@ export async function generateFollowUpReply(params: {
 
   promptParts.push(`Follow-Up Question:\n${question.trim()}`);
 
-  const response = await generateWithFallback(ai, {
-    contents: promptParts.join("\n\n---\n\n"),
-    config: {
-      systemInstruction: `${personaInstruction} Answer the user's follow-up question directly and concisely in Markdown based on the captured context and thread.`,
+  const response = await generateWithFallback(
+    ai,
+    {
+      contents: promptParts.join("\n\n---\n\n"),
+      config: {
+        systemInstruction: `${personaInstruction} Answer the user's follow-up question directly and concisely in Markdown based on the captured context and thread.`,
+      },
     },
-  });
+    preferredModels
+  );
 
   const answer = response.text?.trim();
   if (!answer) {

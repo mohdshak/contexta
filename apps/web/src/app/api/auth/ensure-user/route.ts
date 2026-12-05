@@ -30,6 +30,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       plan: userState.plan,
+      subscriptionCreditsRemaining: userState.subscriptionCreditsRemaining,
+      topupCreditsRemaining: userState.topupCreditsRemaining,
+      totalCreditsRemaining: userState.totalCreditsRemaining,
       freeCapturesUsedToday: userState.freeCapturesUsedToday,
     });
   } catch (err) {

@@ -536,8 +536,13 @@ function createMainWindow(): BrowserWindow {
   return win;
 }
 
-function openWorkspaceWindow(tab: "history" | "studio" = "history"): BrowserWindow {
-  const hashRoute = tab === "studio" ? "/workspace?tab=studio" : "/workspace";
+function openWorkspaceWindow(tab: "history" | "studio" | "billing" = "history"): BrowserWindow {
+  const hashRoute =
+    tab === "studio"
+      ? "/workspace?tab=studio"
+      : tab === "billing"
+        ? "/workspace?tab=billing"
+        : "/workspace";
 
   if (workspaceWindow && !workspaceWindow.isDestroyed()) {
     if (workspaceWindow.isMinimized()) workspaceWindow.restore();
@@ -689,12 +694,12 @@ function openStripeCheckoutModal(
     const inspectNav = (urlStr: string) => {
       try {
         const u = new URL(urlStr);
-        const upgrade = u.searchParams.get("upgrade");
-        if (upgrade === "success") {
+        const statusParam = u.searchParams.get("upgrade") || u.searchParams.get("checkout");
+        if (statusParam === "success") {
           finish("success");
           return true;
         }
-        if (upgrade === "cancelled") {
+        if (statusParam === "cancelled") {
           finish("cancelled");
           return true;
         }
@@ -1581,8 +1586,9 @@ app.whenReady().then(() => {
     return openStripeCheckoutModal(checkoutUrl);
   });
 
-  ipcMain.handle("contexta:open-workspace", (_event, tab?: "history" | "studio") => {
-    openWorkspaceWindow(tab === "studio" ? "studio" : "history");
+  ipcMain.handle("contexta:open-workspace", (_event, tab?: "history" | "studio" | "billing") => {
+    const nextTab = tab === "studio" ? "studio" : tab === "billing" ? "billing" : "history";
+    openWorkspaceWindow(nextTab);
   });
 
   ipcMain.handle("contexta:install-app-update", (_event, downloadUrl: string) => {

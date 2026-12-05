@@ -23,6 +23,7 @@ import {
   where,
   type Firestore,
 } from "firebase/firestore";
+import { normalizeDesktopPlan, PLAN_MONTHLY_ALLOWANCE } from "./billing";
 import type { CaptureMode, PersonaId, SuggestedActionItem, UserProfileState, UserSettingsState } from "../types";
 
 const firebaseConfig = {
@@ -132,9 +133,29 @@ export function subscribeUserProfile(
         return;
       }
       const data = snap.data();
+      const plan = normalizeDesktopPlan(data.plan);
+      const subCredits =
+        typeof data.subscriptionCreditsRemaining === "number"
+          ? Math.max(0, Math.floor(data.subscriptionCreditsRemaining))
+          : plan === "free"
+            ? Math.max(0, PLAN_MONTHLY_ALLOWANCE.free - (typeof data.freeCapturesUsedToday === "number" ? data.freeCapturesUsedToday : 0))
+            : PLAN_MONTHLY_ALLOWANCE[plan];
+      const topupCredits =
+        typeof data.topupCreditsRemaining === "number"
+          ? Math.max(0, Math.floor(data.topupCreditsRemaining))
+          : 0;
       cb({
         email: typeof data.email === "string" ? data.email : "",
-        plan: data.plan === "pro" ? "pro" : "free",
+        plan,
+        subscriptionCreditsRemaining: subCredits,
+        topupCreditsRemaining: topupCredits,
+        totalCreditsRemaining: subCredits + topupCredits,
+        creditResetCycle: typeof data.creditResetCycle === "string" ? data.creditResetCycle : "",
+        subscriptionStatus:
+          typeof data.subscriptionStatus === "string" ? data.subscriptionStatus : null,
+        currentPeriodEnd:
+          typeof data.currentPeriodEnd === "string" ? data.currentPeriodEnd : null,
+        cancelAtPeriodEnd: Boolean(data.cancelAtPeriodEnd),
         freeCapturesUsedToday:
           typeof data.freeCapturesUsedToday === "number" ? data.freeCapturesUsedToday : 0,
         lastResetDate: typeof data.lastResetDate === "string" ? data.lastResetDate : "",

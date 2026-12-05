@@ -50,14 +50,14 @@ export function OverviewAndTelemetry({
       {
         label: "Total Users",
         value: overview.stats.totalUsers,
-        sub: `${overview.stats.freeUsers} free · ${overview.stats.proUsers} Pro`,
+        sub: `${overview.stats.freeUsers} free · ${overview.stats.proUsers} paid`,
         icon: Users,
         accent: "text-sky-400",
       },
       {
-        label: "Pro Subscribers",
+        label: "Paid Subscribers",
         value: overview.stats.proUsers,
-        sub: "Active Pro access in Firestore",
+        sub: "Active Plus / Pro / Max plans",
         icon: Crown,
         accent: "text-amber-400",
       },

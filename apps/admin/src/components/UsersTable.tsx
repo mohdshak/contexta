@@ -5,14 +5,16 @@ import type { User } from "firebase/auth";
 import {
   Ban,
   CheckCircle2,
+  Coins,
   Crown,
   Monitor,
+  Plus,
   RotateCcw,
   Search,
   Trash2,
 } from "lucide-react";
 import { deleteAdminUser, updateAdminUser } from "@/lib/client-api";
-import type { AdminUserRecord } from "@/lib/types";
+import type { AdminPlanId, AdminUserRecord } from "@/lib/types";
 
 interface UsersTableProps {
   authUser: User;
@@ -20,7 +22,14 @@ interface UsersTableProps {
   onChanged: () => Promise<void>;
 }
 
-type UserFilter = "all" | "pro" | "free" | "desktop";
+type UserFilter = "all" | "paid" | "free" | "desktop";
+
+const PLAN_BADGE: Record<AdminPlanId, string> = {
+  free: "Free",
+  plus: "Plus",
+  pro: "Pro",
+  max: "Max",
+};
 
 export function UsersTable({ authUser, users, onChanged }: UsersTableProps) {
   const [search, setSearch] = useState("");
@@ -31,7 +40,7 @@ export function UsersTable({ authUser, users, onChanged }: UsersTableProps) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
-      if (filter === "pro" && u.plan !== "pro") return false;
+      if (filter === "paid" && u.plan === "free") return false;
       if (filter === "free" && u.plan !== "free") return false;
       if (filter === "desktop" && !u.desktopOnline && !u.desktopConnected) return false;
       if (!q) return true;
@@ -70,7 +79,7 @@ export function UsersTable({ authUser, users, onChanged }: UsersTableProps) {
           {(
             [
               ["all", "All"],
-              ["pro", "Pro"],
+              ["paid", "Paid"],
               ["free", "Free"],
               ["desktop", "Desktop Linked"],
             ] as const
@@ -103,7 +112,7 @@ export function UsersTable({ authUser, users, onChanged }: UsersTableProps) {
             <tr>
               <th className="px-4 py-3">User</th>
               <th className="px-4 py-3">Plan</th>
-              <th className="px-4 py-3">Quota Today</th>
+              <th className="px-4 py-3">Credits</th>
               <th className="px-4 py-3">Desktop</th>
               <th className="px-4 py-3">Captures</th>
               <th className="px-4 py-3 text-right">Actions</th>
@@ -143,10 +152,10 @@ export function UsersTable({ authUser, users, onChanged }: UsersTableProps) {
                     </td>
 
                     <td className="px-4 py-3">
-                      {u.plan === "pro" ? (
+                      {u.plan !== "free" ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
                           <Crown className="h-3 w-3" />
-                          Pro
+                          {PLAN_BADGE[u.plan]}
                         </span>
                       ) : (
                         <span className="inline-flex items-center rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 text-[11px] text-slate-300">
@@ -156,11 +165,14 @@ export function UsersTable({ authUser, users, onChanged }: UsersTableProps) {
                     </td>
 
                     <td className="px-4 py-3 text-slate-300">
-                      {u.plan === "pro" ? (
-                        <span className="text-slate-500">Unlimited</span>
-                      ) : (
-                        <span>{u.freeCapturesUsedToday} / 5</span>
-                      )}
+                      <div className="flex items-center gap-1.5 font-medium text-white">
+                        <Coins className="h-3 w-3 text-amber-400" />
+                        <span>{u.totalCreditsRemaining.toLocaleString()}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {u.subscriptionCreditsRemaining.toLocaleString()} plan +{" "}
+                        {u.topupCreditsRemaining.toLocaleString()} add-on
+                      </div>
                     </td>
 
                     <td className="px-4 py-3">
@@ -185,37 +197,53 @@ export function UsersTable({ authUser, users, onChanged }: UsersTableProps) {
 
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
+                        <select
+                          disabled={isBusy}
+                          value={u.plan}
+                          onChange={(e) =>
+                            void runUserAction(u.uid, () =>
+                              updateAdminUser(authUser, u.uid, {
+                                plan: e.target.value as AdminPlanId,
+                              })
+                            )
+                          }
+                          aria-label={`Select plan for ${u.email}`}
+                          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-200 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+                        >
+                          <option value="free">Free</option>
+                          <option value="plus">Plus</option>
+                          <option value="pro">Pro</option>
+                          <option value="max">Max</option>
+                        </select>
+
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() =>
                             void runUserAction(u.uid, () =>
-                              updateAdminUser(authUser, u.uid, {
-                                plan: u.plan === "pro" ? "free" : "pro",
-                              })
+                              updateAdminUser(authUser, u.uid, { addTopupCredits: 100 })
                             )
                           }
-                          className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50 transition"
+                          title="Grant +100 non-expiring add-on credits"
+                          className="inline-flex items-center gap-0.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 transition"
                         >
-                          {u.plan === "pro" ? "Set Free" : "Grant Pro"}
+                          <Plus className="h-3 w-3" />
+                          100 cr
                         </button>
 
-                        {u.plan === "free" && u.freeCapturesUsedToday > 0 && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              void runUserAction(u.uid, () =>
-                                updateAdminUser(authUser, u.uid, { resetQuota: true })
-                              )
-                            }
-                            title="Reset today's quota to 0/5"
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800 disabled:opacity-50 transition"
-                          >
-                            <RotateCcw className="h-3 w-3" />
-                            Reset
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void runUserAction(u.uid, () =>
+                              updateAdminUser(authUser, u.uid, { resetQuota: true })
+                            )
+                          }
+                          title="Refill monthly plan credits"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800 disabled:opacity-50 transition"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                        </button>
 
                         {!isSelf && (
                           <>

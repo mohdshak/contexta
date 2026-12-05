@@ -92,6 +92,9 @@ export default function HomePage() {
             <a href="#pricing" className="hover:text-white transition">
               Pricing
             </a>
+            <Link href="/billing" className="hover:text-white transition">
+              Billing &amp; Credits
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -288,88 +291,140 @@ export default function HomePage() {
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="mx-auto max-w-5xl px-6 py-20 border-t border-white/10">
-        <div className="text-center max-w-xl mx-auto space-y-2 mb-12">
+      <section id="pricing" className="mx-auto max-w-6xl px-6 py-20 border-t border-white/10">
+        <div className="text-center max-w-2xl mx-auto space-y-2 mb-12">
           <h2 className="text-2xl sm:text-3xl font-semibold text-white">
-            Start free. Unlock unlimited with Pro.
+            Flexible Subscriptions + Non-Expiring Credit Top-Ups
           </h2>
           <p className="text-slate-400 text-sm">
-            Upgrade directly from the Contexta Desktop app via Stripe Checkout—Pro unlocks in real
-            time without restarting.
+            Start with 15 free monthly credits, scale across Plus, Pro, and Max tiers with faster
+            Gemini Flash models, and stack top-up credit packs anytime.
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Free */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-7 flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-lg font-semibold text-white">Free</h3>
-                <p className="text-xs text-slate-400">Great for daily lookups and quick captures.</p>
-              </div>
-              <div className="text-3xl font-semibold text-white">
-                $0 <span className="text-sm font-normal text-slate-400">/ forever</span>
-              </div>
-              <ul className="space-y-2.5 text-sm text-slate-300">
-                {[
-                  "5 captures per day (resets daily UTC)",
-                  "All 4 input modes (Text, URL, Region, Screen)",
-                  "Built-in Strategist, Builder/Dev & ELI5 personas",
-                  "Searchable Desktop Workspace & follow-up Q&A",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <Check className="h-4 w-4 text-indigo-400 shrink-0 mt-0.5" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <Link
-              href="/auth?mode=signup"
-              className="block text-center rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              name: "Free",
+              price: "$0",
+              cadence: "/ forever",
+              credits: "15 credits / mo",
+              model: "Gemini 3.5 Flash Lite",
+              features: [
+                "All 4 capture modes",
+                "Strategist, Builder & ELI5",
+                "Buy top-up packs anytime",
+              ],
+              cta: "Create Free Account",
+              href: "/auth?mode=signup",
+              highlight: false,
+            },
+            {
+              name: "Plus",
+              price: "$9",
+              cadence: "/ month",
+              credits: "300 credits / mo",
+              model: "Gemini 3.5 Flash Lite",
+              features: [
+                "Custom Studio prompts",
+                "Context-Aware AI Actions",
+                "Insert straight into active app",
+              ],
+              cta: "Choose Plus",
+              href: "/billing",
+              highlight: false,
+            },
+            {
+              name: "Pro",
+              price: "$19",
+              cadence: "/ month",
+              credits: "1,200 credits / mo",
+              model: "Gemini 3.5 Flash",
+              features: [
+                "Upgraded Gemini 3.5 Flash",
+                "Custom prompts & full archive",
+                "Priority fallback routing",
+              ],
+              cta: "Upgrade to Pro",
+              href: "/billing",
+              highlight: true,
+            },
+            {
+              name: "Max",
+              price: "$39",
+              cadence: "/ month",
+              credits: "3,500 credits / mo",
+              model: "Gemini 3.8 Flash",
+              features: [
+                "Flagship Gemini 3.8 Flash",
+                "Built for heavy screen workflows",
+                "Top credit allowance",
+              ],
+              cta: "Go Max",
+              href: "/billing",
+              highlight: false,
+            },
+          ].map((tier) => (
+            <div
+              key={tier.name}
+              className={`rounded-2xl border p-6 flex flex-col justify-between space-y-5 ${
+                tier.highlight
+                  ? "border-indigo-500/60 bg-gradient-to-b from-indigo-950/50 to-slate-900/80 shadow-2xl"
+                  : "border-slate-800 bg-slate-900/50"
+              }`}
             >
-              Create Free Account &amp; Download
-            </Link>
-          </div>
-
-          {/* Pro */}
-          <div className="rounded-2xl border border-indigo-500/50 bg-gradient-to-b from-indigo-950/50 to-slate-900/80 p-7 flex flex-col justify-between space-y-6 shadow-2xl">
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                  Contexta Pro
-                  <Crown className="h-4 w-4 text-amber-400" />
-                </h3>
-                <p className="text-xs text-slate-300">
-                  For builders, researchers, and operators working at full speed.
-                </p>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-white flex items-center gap-1.5">
+                    {tier.name}
+                    {tier.highlight && <Crown className="h-4 w-4 text-amber-400" />}
+                  </h3>
+                  <span className="text-[11px] text-indigo-300 font-medium">{tier.model}</span>
+                </div>
+                <div className="text-3xl font-semibold text-white">
+                  {tier.price} <span className="text-xs font-normal text-slate-400">{tier.cadence}</span>
+                </div>
+                <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-200">
+                  {tier.credits}
+                </div>
+                <ul className="space-y-2 text-xs text-slate-300">
+                  {tier.features.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Check className="h-3.5 w-3.5 text-indigo-400 shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div className="text-3xl font-semibold text-white">
-                Pro <span className="text-sm font-normal text-slate-400">via Stripe Checkout</span>
-              </div>
-              <ul className="space-y-2.5 text-sm text-slate-200">
-                {[
-                  "Unlimited daily captures across all 4 modes",
-                  "Custom System Prompts in Desktop Studio",
-                  "Full multimodal Gemini Flash analysis",
-                  "Instant real-time unlock in Electron via Firestore",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <Check className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+              <Link
+                href={tier.href}
+                className={`block text-center rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  tier.highlight
+                    ? "bg-indigo-500 text-white hover:bg-indigo-400"
+                    : "border border-slate-700 text-white hover:bg-slate-800"
+                }`}
+              >
+                {tier.cta}
+              </Link>
             </div>
+          ))}
+        </div>
 
-            <Link
-              href="/auth?mode=signin"
-              className="block text-center rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 transition"
-            >
-              Sign In &amp; Upgrade
-            </Link>
+        <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/60 p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-sm font-semibold text-white">
+              Need extra headroom? Add-on credit packs never expire.
+            </div>
+            <div className="text-xs text-slate-400">
+              100 credits ($5) · 500 credits ($19) · 1,500 credits ($49) · Text/Chat = 1 cr · URL/Crop = 2 cr · Full Screen = 3 cr
+            </div>
           </div>
+          <Link
+            href="/billing"
+            className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 transition"
+          >
+            Open Billing &amp; Credit Top-Ups
+          </Link>
         </div>
       </section>
 
@@ -389,6 +444,9 @@ export default function HomePage() {
             <a href="#download" className="hover:text-slate-300 transition">
               Download
             </a>
+            <Link href="/billing" className="hover:text-slate-300 transition">
+              Billing
+            </Link>
             <Link href="/auth?mode=signup" className="hover:text-slate-300 transition">
               Sign Up
             </Link>

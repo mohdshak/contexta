@@ -1,6 +1,7 @@
 import type { User } from "firebase/auth";
 import type {
   AdminOverviewResponse,
+  AdminPlanId,
   DesktopReleaseConfig,
   ServiceProbeResult,
   StripeOverviewResponse,
@@ -44,7 +45,8 @@ export function updateAdminUser(
   user: User,
   uid: string,
   patch: {
-    plan?: "free" | "pro";
+    plan?: AdminPlanId;
+    addTopupCredits?: number;
     resetQuota?: boolean;
     clearDesktopPresence?: boolean;
     disabled?: boolean;

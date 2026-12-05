@@ -2,14 +2,34 @@ export type CaptureMode = "text" | "url" | "region" | "screen";
 
 export type PersonaId = "strategist" | "builder" | "eli5" | "custom";
 
-export type UserPlan = "free" | "pro";
+export type UserPlan = "free" | "plus" | "pro" | "max";
 
 export interface UserDoc {
   email: string;
   plan: UserPlan;
+  subscriptionCreditsRemaining: number;
+  topupCreditsRemaining: number;
+  creditResetCycle: string; // YYYY-MM (UTC)
   stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+  subscriptionStatus?: string | null;
+  currentPeriodEnd?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  lastCreditedInvoiceId?: string | null;
   freeCapturesUsedToday: number;
   lastResetDate: string; // YYYY-MM-DD (UTC)
+  createdAt: unknown;
+}
+
+export interface CreditLedgerEntry {
+  userId: string;
+  type: "grant" | "spend" | "refill" | "topup" | "admin_adjust";
+  amount: number;
+  bucket: "subscription" | "topup" | "mixed";
+  reason: string;
+  planAfter: UserPlan;
+  subscriptionAfter: number;
+  topupAfter: number;
   createdAt: unknown;
 }
 

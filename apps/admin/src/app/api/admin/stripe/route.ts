@@ -180,16 +180,61 @@ export async function POST(req: NextRequest) {
         ? session.customer
         : session.customer?.id ?? null;
 
-    await getAdminDb()
-      .collection("users")
-      .doc(uid)
-      .set(
+    const db = getAdminDb();
+    const userRef = db.collection("users").doc(uid);
+
+    const PLAN_CREDITS: Record<"plus" | "pro" | "max", number> = {
+      plus: 300,
+      pro: 1200,
+      max: 3500,
+    };
+    const PACK_CREDITS: Record<"pack_100" | "pack_500" | "pack_1500", number> = {
+      pack_100: 100,
+      pack_500: 500,
+      pack_1500: 1500,
+    };
+
+    const metaKind = session.metadata?.kind;
+    if (metaKind === "topup" || session.mode === "payment") {
+      const packId =
+        session.metadata?.packId === "pack_100" ||
+        session.metadata?.packId === "pack_500" ||
+        session.metadata?.packId === "pack_1500"
+          ? session.metadata.packId
+          : "pack_500";
+      const creditGrant = PACK_CREDITS[packId];
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(userRef);
+        const prevTopup =
+          typeof snap.data()?.topupCreditsRemaining === "number"
+            ? (snap.data()?.topupCreditsRemaining as number)
+            : 0;
+        tx.set(
+          userRef,
+          {
+            topupCreditsRemaining: prevTopup + creditGrant,
+            ...(customerId ? { stripeCustomerId: customerId } : {}),
+          },
+          { merge: true }
+        );
+      });
+    } else {
+      const planId =
+        session.metadata?.planId === "plus" ||
+        session.metadata?.planId === "pro" ||
+        session.metadata?.planId === "max"
+          ? session.metadata.planId
+          : "pro";
+      await userRef.set(
         {
-          plan: "pro",
+          plan: planId,
+          subscriptionCreditsRemaining: PLAN_CREDITS[planId],
+          subscriptionStatus: "active",
           ...(customerId ? { stripeCustomerId: customerId } : {}),
         },
         { merge: true }
       );
+    }
 
     return NextResponse.json({ ok: true, uid, customerId });
   } catch (err) {
