@@ -272,24 +272,24 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
   }
 
   return (
-    <div className="w-screen h-screen bg-[#07090f] text-slate-100 flex flex-col overflow-hidden select-text">
+    <div className="w-screen h-screen bg-slate-50 text-slate-900 flex flex-col overflow-hidden select-text">
       {/* Top Bar (with macOS traffic light clearance + drag region) */}
-      <header className="drag-region h-14 shrink-0 border-b border-white/10 bg-slate-950/90 pl-20 pr-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400 shadow-[0_0_10px_rgba(99,102,241,0.85)]" />
+      <header className="drag-region h-14 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur-xl pl-20 pr-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 whitespace-nowrap">
+            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-indigo-600 to-cyan-500 shadow-[0_0_8px_rgba(79,70,229,0.45)]" />
             <span>Contexta</span>
           </div>
 
           {user && (
-            <nav className="no-drag flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+            <nav className="no-drag flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
               <button
                 type="button"
                 onClick={() => setTab("history")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
                   tab === "history"
-                    ? "bg-indigo-500 text-white"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <History className="h-3.5 w-3.5" />
@@ -298,10 +298,10 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
               <button
                 type="button"
                 onClick={() => setTab("studio")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
                   tab === "studio"
-                    ? "bg-indigo-500 text-white"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <Sliders className="h-3.5 w-3.5" />
@@ -310,10 +310,10 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
               <button
                 type="button"
                 onClick={() => setTab("billing")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
                   tab === "billing"
-                    ? "bg-indigo-500 text-white"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <CreditCard className="h-3.5 w-3.5" />
@@ -323,14 +323,14 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
           )}
         </div>
 
-        <div className="no-drag flex items-center gap-2">
+        <div className="no-drag flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => void window.contexta.showPill()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap transition"
             title="Show floating capture pill"
           >
-            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+            <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
             <span>Show Pill</span>
           </button>
 
@@ -339,30 +339,30 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
               <button
                 type="button"
                 onClick={openBillingTab}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs hover:bg-white/10 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs whitespace-nowrap hover:bg-slate-100 transition"
                 title="Open Billing & Credits"
               >
                 {paidPlan ? (
-                  <Crown className="h-3.5 w-3.5 text-amber-400" />
+                  <Crown className="h-3.5 w-3.5 text-amber-500" />
                 ) : (
-                  <Coins className="h-3.5 w-3.5 text-indigo-400" />
+                  <Coins className="h-3.5 w-3.5 text-indigo-600" />
                 )}
-                <span className="text-slate-200 font-medium">
+                <span className="text-slate-700 font-medium">
                   {PLAN_LABELS[userPlan]} ·{" "}
-                  <strong className="text-white">{totalCredits.toLocaleString()}</strong> cr
+                  <strong className="text-slate-950">{totalCredits.toLocaleString()}</strong> cr
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={openBillingTab}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 whitespace-nowrap shadow-sm transition"
               >
                 <Crown className="h-3.5 w-3.5" />
                 {paidPlan ? "Add Credits" : "Upgrade"}
               </button>
 
-              <span className="hidden md:inline text-xs text-slate-400 px-1">
+              <span className="hidden xl:inline text-xs text-slate-500 px-1 truncate max-w-[160px]">
                 {profile?.email || user.email}
               </span>
 
@@ -370,7 +370,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                 type="button"
                 disabled={updater.checking}
                 onClick={() => void updater.checkForUpdates(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5 text-xs text-slate-400 hover:bg-white/5 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap transition"
                 title="Check for Contexta updates"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${updater.checking ? "animate-spin" : ""}`} />
@@ -380,7 +380,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5 text-xs text-slate-400 hover:bg-white/5 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap transition"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
@@ -391,7 +391,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
       </header>
 
       {updater.availableUpdate && !updater.dismissed && (
-        <div className="mx-5 mt-3 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-indigo-200">
+        <div className="mx-5 mt-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-indigo-900">
           <div className="space-y-0.5">
             <div>
               Contexta <strong>v{updater.availableUpdate.latestShellVersion}</strong> is available
@@ -399,7 +399,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
               {updater.availableUpdate.releaseNotes ? ` ${updater.availableUpdate.releaseNotes}` : ""}
             </div>
             {updater.updating && updater.progress && (
-              <div className="text-[11px] text-indigo-300">{updater.progress.message}</div>
+              <div className="text-[11px] text-indigo-700">{updater.progress.message}</div>
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -407,7 +407,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
               type="button"
               disabled={updater.updating}
               onClick={() => void updater.installUpdate()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-1.5 font-medium text-white hover:bg-indigo-400 disabled:opacity-60 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-500 disabled:opacity-60 transition"
             >
               {updater.updating ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -421,14 +421,14 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
       )}
 
       {updater.updateMessage && (
-        <div className="mx-5 mt-3 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 flex items-center justify-between gap-3 text-xs text-indigo-200">
+        <div className="mx-5 mt-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 flex items-center justify-between gap-3 text-xs text-indigo-900">
           <span>{updater.updateMessage}</span>
           <div className="flex items-center gap-2 shrink-0">
             {updater.availableUpdate && (
               <button
                 type="button"
                 onClick={() => void updater.openBrowserDownload()}
-                className="rounded-lg border border-indigo-400/40 bg-indigo-500/20 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500/35 transition"
+                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500 transition"
               >
                 Open in Browser
               </button>
@@ -436,7 +436,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
             <button
               type="button"
               onClick={updater.clearMessage}
-              className="text-indigo-300 hover:text-white text-[11px]"
+              className="text-indigo-600 hover:text-indigo-900 text-[11px]"
             >
               Dismiss
             </button>
@@ -445,32 +445,32 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
       )}
 
       {checkoutBanner && (
-        <div className="mx-5 mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-200">
+        <div className="mx-5 mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-800">
           {checkoutBanner}
         </div>
       )}
 
       {bannerError && (
-        <div className="mx-5 mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
+        <div className="mx-5 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
           {bannerError}
         </div>
       )}
 
       {/* Main Content */}
       {!authReady ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
+        <div className="flex-1 flex items-center justify-center text-sm text-slate-500">
           Loading workspace...
         </div>
       ) : !user ? (
         <div className="flex-1 flex items-center justify-center px-6">
-          <div className="max-w-md w-full rounded-2xl border border-white/10 bg-slate-900/70 p-6 space-y-5 shadow-2xl">
+          <div className="max-w-md w-full rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-xl">
             <div className="text-center space-y-1.5">
-              <div className="mx-auto h-10 w-10 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center">
-                <Sparkles className="h-5 w-5 text-indigo-400" />
+              <div className="mx-auto h-10 w-10 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-center">
+                <Sparkles className="h-5 w-5 text-indigo-600" />
               </div>
-              <h2 className="text-lg font-semibold text-white">Welcome to Contexta Workspace</h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Sign in or register an account to sync captures, personas, and Pro access.
+              <h2 className="text-lg font-semibold text-slate-900">Welcome to Contexta Workspace</h2>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Sign in or register an account to sync captures, personas, and credits.
               </p>
             </div>
             <DesktopSignInForm />
@@ -480,14 +480,14 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
         <BillingTab profile={profile} checkoutSignal={checkoutSignal} />
       ) : tab === "studio" ? (
         <div className="flex-1 overflow-y-auto contexta-scroll p-6">
-          <div className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-slate-900/60 p-6 space-y-6">
+          <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 space-y-6 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-indigo-400" />
+                <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
                   Customization Studio
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Changes sync immediately to your floating capture pill.
                 </p>
               </div>
@@ -495,7 +495,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                 type="button"
                 disabled={savingSettings}
                 onClick={() => void handleSaveStudio()}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400 disabled:opacity-50 transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50 shadow-sm transition"
               >
                 {savedSettings ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
                 {savingSettings ? "Saving..." : savedSettings ? "Saved" : "Save Settings"}
@@ -519,20 +519,20 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                     }}
                     className={`text-left rounded-xl border p-4 transition ${
                       selected
-                        ? "border-indigo-500 bg-indigo-500/10"
-                        : "border-white/10 bg-slate-950/60 hover:border-white/20"
+                        ? "border-indigo-500 bg-indigo-50/70 shadow-sm"
+                        : "border-slate-200 bg-slate-50/60 hover:border-slate-300 hover:bg-slate-50"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-white">{choice.label}</span>
+                      <span className="text-sm font-semibold text-slate-900">{choice.label}</span>
                       {choice.proOnly && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 text-[10px] font-medium text-amber-300">
-                          <Crown className="h-2.5 w-2.5" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                          <Crown className="h-2.5 w-2.5 text-amber-500" />
                           Plus+
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-400 leading-relaxed">
+                    <p className="mt-1 text-xs text-slate-500 leading-relaxed">
                       {choice.description}
                     </p>
                   </button>
@@ -542,14 +542,14 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label htmlFor="desktop-custom-prompt" className="text-xs font-medium text-slate-200">
+                <label htmlFor="desktop-custom-prompt" className="text-xs font-medium text-slate-700">
                   Custom System Prompt
                 </label>
                 {!paidPlan && (
                   <button
                     type="button"
                     onClick={openBillingTab}
-                    className="text-xs font-medium text-amber-300 hover:text-amber-200"
+                    className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
                   >
                     Unlock with Plus, Pro or Max →
                   </button>
@@ -566,16 +566,16 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                     ? "e.g., You are my senior staff engineer and strategist..."
                     : "Upgrade to Plus, Pro, or Max to define a custom system prompt."
                 }
-                className="w-full rounded-xl border border-white/10 bg-slate-950/80 p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white disabled:opacity-60"
               />
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-950/60 p-4">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div>
-                <div className="text-sm font-medium text-white">
+                <div className="text-sm font-medium text-slate-900">
                   Auto-Suggest Follow-Up Questions
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   Show 3 mode-specific prompt chips below each expanded capture.
                 </p>
               </div>
@@ -585,7 +585,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                 aria-checked={autoSuggest}
                 onClick={() => setDraftAutoSuggest(!autoSuggest)}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                  autoSuggest ? "bg-indigo-500" : "bg-slate-700"
+                  autoSuggest ? "bg-indigo-600" : "bg-slate-300"
                 }`}
               >
                 <span
@@ -600,15 +600,15 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
       ) : (
         <div className="flex-1 flex flex-col min-h-0 p-4 gap-3">
           {/* Search & Filters */}
-          <div className="shrink-0 flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/10 bg-slate-900/60 p-3">
+          <div className="shrink-0 flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search captures, URLs, insights, or Q&A..."
-                className="w-full rounded-xl border border-white/10 bg-slate-950 pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white"
               />
             </div>
 
@@ -620,8 +620,8 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                   onClick={() => setModeFilter(m)}
                   className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition ${
                     modeFilter === m
-                      ? "bg-indigo-500 text-white"
-                      : "bg-slate-950 text-slate-400 hover:text-white border border-white/10"
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : "bg-slate-50 text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200"
                   }`}
                 >
                   {m}
@@ -635,7 +635,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                 setNowMs(Date.now());
                 setDateFilter(e.target.value as "all" | "today" | "7d" | "30d");
               }}
-              className="rounded-xl border border-white/10 bg-slate-950 px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 focus:outline-none focus:border-indigo-500"
             >
               <option value="all">All time</option>
               <option value="today">Today</option>
@@ -648,8 +648,8 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
               onClick={() => setPinnedOnly((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition ${
                 pinnedOnly
-                  ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
-                  : "border-white/10 bg-slate-950 text-slate-400 hover:text-white"
+                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                  : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50"
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" fill={pinnedOnly ? "currentColor" : "none"} />
@@ -659,11 +659,11 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
 
           {/* Two-Pane History & Detail */}
           <div className="flex-1 min-h-0 grid gap-3 grid-cols-[330px_1fr]">
-            <div className="contexta-scroll overflow-y-auto rounded-2xl border border-white/10 bg-slate-900/60 p-2 space-y-2">
+            <div className="contexta-scroll overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 space-y-2 shadow-sm">
               {filteredCaptures.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400 space-y-2">
+                <div className="p-6 text-center text-xs text-slate-500 space-y-2">
                   <p>No matching captures yet.</p>
-                  <p className="text-slate-500">
+                  <p className="text-slate-400">
                     Use the floating pill or <code>Cmd+Shift+Space</code> to capture anything on
                     your screen.
                   </p>
@@ -678,25 +678,25 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                       onClick={() => setSelectedId(item.id)}
                       className={`w-full text-left rounded-xl border p-3 transition space-y-1.5 ${
                         active
-                          ? "border-indigo-500 bg-indigo-500/10"
-                          : "border-white/10 bg-slate-950/60 hover:border-white/20"
+                          ? "border-indigo-500 bg-indigo-50/70 shadow-sm"
+                          : "border-slate-200/80 bg-slate-50/50 hover:border-slate-300 hover:bg-slate-50"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium uppercase text-indigo-300">
+                          <span className="rounded-md bg-indigo-50 border border-indigo-200/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
                             {item.mode}
                           </span>
                           <span className="text-[11px] text-slate-500">{item.personaUsed}</span>
                         </div>
                         {item.pinned && (
-                          <Bookmark className="h-3.5 w-3.5 text-amber-400" fill="currentColor" />
+                          <Bookmark className="h-3.5 w-3.5 text-amber-500" fill="currentColor" />
                         )}
                       </div>
-                      <p className="text-xs font-medium text-white line-clamp-2">
+                      <p className="text-xs font-medium text-slate-900 line-clamp-2">
                         {item.sourcePreview || "Captured context"}
                       </p>
-                      <p className="text-[11px] text-slate-400 line-clamp-2">
+                      <p className="text-[11px] text-slate-500 line-clamp-2">
                         {item.expandedContext}
                       </p>
                     </button>
@@ -706,23 +706,23 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
             </div>
 
             {selectedCapture ? (
-              <div className="rounded-2xl border border-white/10 bg-slate-900/60 flex flex-col min-h-0 overflow-hidden">
-                <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4 shrink-0">
+              <div className="rounded-2xl border border-slate-200 bg-white flex flex-col min-h-0 overflow-hidden shadow-sm">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-4 shrink-0 bg-slate-50/50">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium uppercase text-indigo-300">
+                      <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-indigo-700">
                         {selectedCapture.mode}
                       </span>
-                      <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-slate-300">
+                      <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] text-slate-600">
                         {selectedCapture.personaUsed}
                       </span>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-slate-400">
                         {selectedCapture.createdAtMs
                           ? new Date(selectedCapture.createdAtMs).toLocaleString()
                           : "Just now"}
                       </span>
                     </div>
-                    <p className="text-sm font-medium text-white break-words">
+                    <p className="text-sm font-medium text-slate-900 break-words">
                       {selectedCapture.sourcePreview}
                     </p>
                   </div>
@@ -731,11 +731,11 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                     <button
                       type="button"
                       onClick={() => void handleCopy(selectedCapture)}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
+                      className="rounded-lg p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition"
                       title="Copy answer"
                     >
                       {copiedId === selectedCapture.id ? (
-                        <Check className="h-4 w-4 text-emerald-400" />
+                        <Check className="h-4 w-4 text-emerald-600" />
                       ) : (
                         <Copy className="h-4 w-4" />
                       )}
@@ -747,8 +747,8 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                       }
                       className={`rounded-lg p-2 transition ${
                         selectedCapture.pinned
-                          ? "text-amber-400 bg-amber-400/10"
-                          : "text-slate-400 hover:bg-white/10 hover:text-white"
+                          ? "text-amber-600 bg-amber-50"
+                          : "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
                       }`}
                       title={selectedCapture.pinned ? "Unpin" : "Pin capture"}
                     >
@@ -760,7 +760,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                     <button
                       type="button"
                       onClick={() => void deleteCapture(selectedCapture.id)}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-500/10 hover:text-rose-400 transition"
+                      className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition"
                       title="Delete capture"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -769,13 +769,13 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                 </div>
 
                 <div className="contexta-scroll flex-1 overflow-y-auto p-5 space-y-4">
-                  <div className="rounded-xl border border-white/10 bg-slate-950/60 p-4">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                     <MarkdownView content={selectedCapture.expandedContext} />
                   </div>
 
                   <div className="space-y-2">
                     <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                      <Wand2 className="h-3.5 w-3.5 text-indigo-400" />
+                      <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
                       Quick AI Actions
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -786,10 +786,10 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                             type="button"
                             disabled={sendingChat}
                             onClick={() => void handleAsk(action.prompt, action.label)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 hover:text-white disabled:opacity-50 transition"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 transition"
                             title={action.prompt}
                           >
-                            <Wand2 className="h-3 w-3 text-indigo-400" />
+                            <Wand2 className="h-3 w-3 text-indigo-600" />
                             <span>{action.label}</span>
                           </button>
                         )
@@ -809,7 +809,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                             type="button"
                             disabled={sendingChat}
                             onClick={() => void handleAsk(q)}
-                            className="text-left rounded-xl border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300 hover:border-indigo-400/50 hover:text-white disabled:opacity-50 transition"
+                            className="text-left rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 transition"
                           >
                             {q}
                           </button>
@@ -819,7 +819,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                   )}
 
                   {selectedCapture.messages.length > 0 && (
-                    <div className="space-y-3 pt-2 border-t border-white/10">
+                    <div className="space-y-3 pt-2 border-t border-slate-200">
                       <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                         Follow-Up Thread
                       </div>
@@ -827,21 +827,21 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                         msg.role === "user" ? (
                           <div
                             key={idx}
-                            className="ml-auto max-w-[85%] rounded-2xl border border-indigo-500/30 bg-indigo-500/15 px-4 py-2 text-xs text-white"
+                            className="ml-auto max-w-[85%] rounded-2xl bg-indigo-600 px-4 py-2 text-xs text-white shadow-sm"
                           >
                             {msg.content}
                           </div>
                         ) : (
                           <div
                             key={idx}
-                            className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 space-y-2.5"
+                            className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2.5"
                           >
                             <MarkdownView content={msg.content} />
-                            <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-white/5">
+                            <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-slate-200">
                               <button
                                 type="button"
                                 onClick={() => void window.contexta.copyText(msg.content)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-white/10 transition"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-100 transition"
                               >
                                 <Copy className="h-3 w-3" />
                                 Copy
@@ -849,7 +849,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                               <button
                                 type="button"
                                 onClick={() => void insertTextOrCopy(msg.content)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/25 transition"
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 transition"
                               >
                                 <ArrowUpRight className="h-3 w-3" />
                                 Insert into App
@@ -862,13 +862,13 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                   )}
 
                   {sendingChat && (
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
-                      <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
                       <span>Generating follow-up answer...</span>
                     </div>
                   )}
 
-                  {chatError && <p className="text-xs text-rose-400">{chatError}</p>}
+                  {chatError && <p className="text-xs text-rose-600">{chatError}</p>}
                 </div>
 
                 <form
@@ -876,7 +876,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                     e.preventDefault();
                     void handleAsk(question);
                   }}
-                  className="shrink-0 flex items-center gap-2 border-t border-white/10 p-3.5 bg-slate-950/70"
+                  className="shrink-0 flex items-center gap-2 border-t border-slate-200 p-3.5 bg-slate-50/70"
                 >
                   <input
                     type="text"
@@ -884,12 +884,12 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                     disabled={sendingChat}
                     onChange={(e) => setQuestion(e.target.value)}
                     placeholder="Ask a follow-up question about this capture..."
-                    className="flex-1 rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
                   />
                   <button
                     type="submit"
                     disabled={!question.trim() || sendingChat}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400 disabled:opacity-40 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40 transition"
                   >
                     <Send className="h-3.5 w-3.5" />
                     Ask
@@ -897,7 +897,7 @@ export function WorkspaceWindow({ initialTab = "history" }: { initialTab?: Works
                 </form>
               </div>
             ) : (
-              <div className="rounded-2xl border border-white/10 bg-slate-900/40 flex items-center justify-center text-xs text-slate-500">
+              <div className="rounded-2xl border border-slate-200 bg-white flex items-center justify-center text-xs text-slate-500 shadow-sm">
                 Select a capture to inspect its expanded context and Q&amp;A thread.
               </div>
             )}

@@ -14,7 +14,7 @@ function renderInline(text: string): ReactNode[] {
     const token = match[0];
     if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push(
-        <strong key={match.index} className="font-semibold text-white">
+        <strong key={match.index} className="font-semibold text-slate-950">
           {token.slice(2, -2)}
         </strong>
       );
@@ -22,7 +22,7 @@ function renderInline(text: string): ReactNode[] {
       nodes.push(
         <code
           key={match.index}
-          className="rounded bg-white/10 px-1 py-0.5 font-mono text-[11px] text-indigo-200"
+          className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-indigo-700"
         >
           {token.slice(1, -1)}
         </code>
@@ -37,7 +37,7 @@ function renderInline(text: string): ReactNode[] {
             key={match.index}
             type="button"
             onClick={() => void window.contexta.openExternal(href)}
-            className="text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
+            className="text-indigo-600 underline underline-offset-2 hover:text-indigo-500"
           >
             {label}
           </button>
@@ -75,7 +75,7 @@ export function MarkdownView({ content }: { content: string }) {
       blocks.push(
         <pre
           key={`code-${i}`}
-          className="overflow-x-auto rounded-xl border border-white/10 bg-black/50 p-2.5 font-mono text-[11px] text-slate-200"
+          className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-2.5 font-mono text-[11px] text-slate-800"
         >
           <code>{codeLines.join("\n")}</code>
         </pre>
@@ -86,7 +86,7 @@ export function MarkdownView({ content }: { content: string }) {
 
     if (/^#{3,6}\s+/.test(line)) {
       blocks.push(
-        <h4 key={`h3-${i}`} className="text-xs font-semibold text-indigo-200 pt-1">
+        <h4 key={`h3-${i}`} className="text-xs font-semibold text-indigo-700 pt-1">
           {renderInline(line.replace(/^#{3,6}\s+/, ""))}
         </h4>
       );
@@ -96,7 +96,7 @@ export function MarkdownView({ content }: { content: string }) {
 
     if (/^#{1,2}\s+/.test(line)) {
       blocks.push(
-        <h3 key={`h2-${i}`} className="text-[13px] font-semibold text-white pt-1">
+        <h3 key={`h2-${i}`} className="text-[13px] font-semibold text-slate-900 pt-1">
           {renderInline(line.replace(/^#{1,2}\s+/, ""))}
         </h3>
       );
@@ -105,7 +105,7 @@ export function MarkdownView({ content }: { content: string }) {
     }
 
     if (/^\s*---+\s*$/.test(line)) {
-      blocks.push(<hr key={`hr-${i}`} className="border-white/10 my-1.5" />);
+      blocks.push(<hr key={`hr-${i}`} className="border-slate-200 my-1.5" />);
       i++;
       continue;
     }
@@ -117,7 +117,7 @@ export function MarkdownView({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="list-disc pl-4 space-y-1 text-xs text-slate-200">
+        <ul key={`ul-${i}`} className="list-disc pl-4 space-y-1 text-xs text-slate-700">
           {items.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -135,7 +135,7 @@ export function MarkdownView({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="list-decimal pl-4 space-y-1 text-xs text-slate-200">
+        <ol key={`ol-${i}`} className="list-decimal pl-4 space-y-1 text-xs text-slate-700">
           {items.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -152,7 +152,7 @@ export function MarkdownView({ content }: { content: string }) {
     }
 
     blocks.push(
-      <p key={`p-${i}`} className="text-xs leading-relaxed text-slate-200">
+      <p key={`p-${i}`} className="text-xs leading-relaxed text-slate-700">
         {renderInline(line)}
       </p>
     );

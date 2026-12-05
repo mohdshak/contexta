@@ -609,24 +609,24 @@ function FloatingAssistant() {
 
   return (
     <div ref={contentRef} className="w-full p-2 flex flex-col items-center gap-2 bg-transparent">
-      {/* Always-On-Top Translucent Floating Pill */}
+      {/* Always-On-Top Translucent Light Floating Pill */}
       <div
         ref={pillRef}
-        className="drag-region flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/88 backdrop-blur-2xl px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
+        className="drag-region flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/94 backdrop-blur-2xl px-2.5 py-1.5 shadow-[0_12px_36px_rgba(15,23,42,0.14)]"
       >
         <div
           className="flex items-center gap-1 pl-1 pr-1 text-slate-400 cursor-grab active:cursor-grabbing"
           title="Drag Contexta pill"
         >
           <GripVertical className="h-3.5 w-3.5" />
-          <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400 shadow-[0_0_10px_rgba(99,102,241,0.8)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-indigo-600 to-cyan-500 shadow-[0_0_8px_rgba(79,70,229,0.45)]" />
         </div>
 
         <button
           type="button"
           onClick={() => void handleSmartCapture()}
           disabled={busyMode !== null}
-          className="no-drag inline-flex items-center gap-1.5 rounded-full bg-indigo-500/90 hover:bg-indigo-400 px-3 py-1 text-xs font-medium text-white transition disabled:opacity-50"
+          className="no-drag inline-flex items-center gap-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 px-3 py-1 text-xs font-medium text-white transition disabled:opacity-50 shadow-sm"
           title="Smart capture selected text, URL, or region (Cmd/Ctrl+Shift+Space)"
         >
           <Sparkles className="h-3.5 w-3.5" />
@@ -638,8 +638,8 @@ function FloatingAssistant() {
           onClick={() => void handleToggleAutoDetect()}
           className={`no-drag inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium border transition ${
             autoDetect
-              ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.28)]"
-              : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+              ? "border-emerald-300 bg-emerald-50 text-emerald-700 shadow-sm"
+              : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
           }`}
           title={
             autoDetect
@@ -650,7 +650,7 @@ function FloatingAssistant() {
           <MousePointerClick className="h-3 w-3" />
           <span>Auto</span>
           {autoDetect && (
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
           )}
         </button>
 
@@ -665,8 +665,8 @@ function FloatingAssistant() {
           }}
           className={`no-drag rounded-full p-1.5 transition ${
             showQuickInput
-              ? "bg-white/15 text-white"
-              : "text-slate-300 hover:bg-white/10 hover:text-white"
+              ? "bg-slate-200 text-slate-900"
+              : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           }`}
           title="Paste URL or text"
         >
@@ -677,7 +677,7 @@ function FloatingAssistant() {
           type="button"
           onClick={() => void handleRegionCrop()}
           disabled={busyMode !== null}
-          className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
+          className="no-drag rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition disabled:opacity-50"
           title="Crop screen region"
         >
           <Crop className="h-3.5 w-3.5" />
@@ -687,7 +687,7 @@ function FloatingAssistant() {
           type="button"
           onClick={() => void handleFullScreen()}
           disabled={busyMode !== null}
-          className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
+          className="no-drag rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition disabled:opacity-50"
           title="Capture full screen"
         >
           <Maximize2 className="h-3.5 w-3.5" />
@@ -696,7 +696,7 @@ function FloatingAssistant() {
         <button
           type="button"
           onClick={() => void window.contexta.openWorkspace("history")}
-          className="no-drag rounded-full p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
+          className="no-drag rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
           title="Open Contexta Workspace (History & Studio)"
         >
           <LayoutGrid className="h-3.5 w-3.5" />
@@ -711,11 +711,11 @@ function FloatingAssistant() {
               setShowAccountPanel(false);
               setShowPermissions((v) => !v);
             }}
-            className="no-drag relative rounded-full p-1.5 text-amber-300 hover:bg-amber-500/15 transition"
+            className="no-drag relative rounded-full p-1.5 text-amber-600 hover:bg-amber-50 transition"
             title="macOS permissions required for full capture"
           >
             <ShieldAlert className="h-3.5 w-3.5" />
-            <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400" />
+            <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-500" />
           </button>
         )}
 
@@ -730,16 +730,16 @@ function FloatingAssistant() {
           className={`no-drag relative inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
             user
               ? paidPlan
-                ? "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
-                : "bg-white/10 text-slate-200 hover:bg-white/15"
-              : "bg-white/5 text-slate-300 hover:bg-white/15"
+                ? "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
           }`}
           title={user ? `${PLAN_LABELS[userPlan]} Plan · ${totalCredits.toLocaleString()} credits` : "Sign in & Tools"}
         >
           {user ? (
             paidPlan ? (
               <>
-                <Crown className="h-3 w-3 text-amber-400" />
+                <Crown className="h-3 w-3 text-amber-500" />
                 <span>{totalCredits.toLocaleString()}</span>
               </>
             ) : (
@@ -759,7 +759,7 @@ function FloatingAssistant() {
         <button
           type="button"
           onClick={() => void handleHidePill()}
-          className="no-drag rounded-full p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+          className="no-drag rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
           title="Hide floating pill (reopen via Menu Bar, Workspace, or Cmd/Ctrl+Shift+Space)"
           aria-label="Hide floating pill"
         >
@@ -774,8 +774,8 @@ function FloatingAssistant() {
         !showPermissions &&
         !showAccountPanel &&
         !showQuickInput && (
-          <div className="no-drag flex items-center gap-2 rounded-full border border-indigo-400/40 bg-slate-950/92 backdrop-blur-xl px-3 py-1.5 text-[11px] text-indigo-100 shadow-lg">
-            <ArrowUpCircle className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+          <div className="no-drag flex items-center gap-2 rounded-full border border-indigo-200 bg-white/95 backdrop-blur-xl px-3 py-1.5 text-[11px] text-slate-800 shadow-lg">
+            <ArrowUpCircle className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
             <span className="truncate max-w-[300px]">
               {updater.updating && updater.progress
                 ? updater.progress.message
@@ -785,7 +785,7 @@ function FloatingAssistant() {
               type="button"
               disabled={updater.updating}
               onClick={() => void updater.installUpdate()}
-              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-indigo-500 px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-indigo-400 disabled:opacity-60 transition"
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-60 transition"
             >
               {updater.updating && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
               {updater.updating ? "Updating..." : "Update Now"}
@@ -794,7 +794,7 @@ function FloatingAssistant() {
               <button
                 type="button"
                 onClick={updater.dismissUpdate}
-                className="text-slate-400 hover:text-white transition"
+                className="text-slate-400 hover:text-slate-700 transition"
                 aria-label="Dismiss update notification"
               >
                 <X className="h-3 w-3" />
@@ -809,13 +809,13 @@ function FloatingAssistant() {
         !showPermissions &&
         !showAccountPanel &&
         !showQuickInput && (
-          <div className="no-drag flex items-center gap-2 rounded-xl border border-indigo-400/30 bg-slate-950/90 px-3 py-1.5 text-[11px] text-indigo-200 shadow-lg">
+          <div className="no-drag flex items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-1.5 text-[11px] text-slate-700 shadow-lg">
             <span className="max-w-[330px]">{updater.updateMessage}</span>
             {updater.availableUpdate && (
               <button
                 type="button"
                 onClick={() => void updater.openBrowserDownload()}
-                className="shrink-0 rounded-full bg-indigo-500 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-indigo-400 transition"
+                className="shrink-0 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-indigo-500 transition"
               >
                 Open in Browser
               </button>
@@ -823,7 +823,7 @@ function FloatingAssistant() {
             <button
               type="button"
               onClick={updater.clearMessage}
-              className="text-slate-400 hover:text-white transition"
+              className="text-slate-400 hover:text-slate-700 transition"
             >
               <X className="h-3 w-3" />
             </button>
@@ -832,13 +832,13 @@ function FloatingAssistant() {
 
       {/* Clipboard Image Bonus Chip */}
       {clipboardImg.available && !capture && !showPermissions && !showAccountPanel && (
-        <div className="no-drag flex items-center gap-2 rounded-full border border-indigo-400/30 bg-slate-950/90 backdrop-blur-xl px-3 py-1 text-xs text-indigo-200 shadow-lg">
+        <div className="no-drag flex items-center gap-2 rounded-full border border-indigo-200 bg-white/95 backdrop-blur-xl px-3 py-1 text-xs text-slate-700 shadow-lg">
           <button
             type="button"
             onClick={() => void handleAnalyzeClipboardImage()}
-            className="inline-flex items-center gap-1.5 hover:text-white transition"
+            className="inline-flex items-center gap-1.5 hover:text-slate-900 transition"
           >
-            <ImageIcon className="h-3.5 w-3.5 text-indigo-400" />
+            <ImageIcon className="h-3.5 w-3.5 text-indigo-600" />
             <span>
               Analyze Copied Image ({clipboardImg.width}×{clipboardImg.height})
             </span>
@@ -846,7 +846,7 @@ function FloatingAssistant() {
           <button
             type="button"
             onClick={() => void window.contexta.dismissClipboardImage()}
-            className="text-slate-400 hover:text-white transition"
+            className="text-slate-400 hover:text-slate-700 transition"
             aria-label="Dismiss clipboard image chip"
           >
             <X className="h-3 w-3" />
@@ -856,21 +856,21 @@ function FloatingAssistant() {
 
       {/* Auto-Detected Content Ask CTA (Zero Quota Used Until Confirmed) */}
       {pendingAutoCapture && !showPermissions && !showAccountPanel && !showQuickInput && (
-        <div className="no-drag w-full rounded-2xl border border-indigo-400/40 bg-slate-950/92 backdrop-blur-2xl px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-3">
+        <div className="no-drag w-full rounded-2xl border border-slate-200 bg-white/96 backdrop-blur-2xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {pendingAutoCapture.previewDataUrl ? (
               <img
                 src={pendingAutoCapture.previewDataUrl}
                 alt="Detected"
-                className="h-10 w-14 rounded-lg border border-white/10 object-cover shrink-0 bg-black/50"
+                className="h-10 w-14 rounded-lg border border-slate-200 object-cover shrink-0 bg-slate-100"
               />
             ) : (
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 shrink-0">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 shrink-0">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
             )}
             <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-indigo-300">
+              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-indigo-600">
                 <span>
                   {pendingAutoCapture.mode === "url"
                     ? "Detected URL"
@@ -878,11 +878,11 @@ function FloatingAssistant() {
                       ? `Detected Image (${pendingAutoCapture.width ?? "?"}×${pendingAutoCapture.height ?? "?"})`
                       : "Detected Text"}
                 </span>
-                <span className="text-slate-500 normal-case tracking-normal">
+                <span className="text-slate-400 normal-case tracking-normal">
                   · 0 credits used yet
                 </span>
               </div>
-              <p className="truncate text-xs text-slate-200 max-w-[270px]">
+              <p className="truncate text-xs text-slate-700 max-w-[270px]">
                 {pendingAutoCapture.mode === "url"
                   ? pendingAutoCapture.url
                   : pendingAutoCapture.mode === "text"
@@ -897,7 +897,7 @@ function FloatingAssistant() {
               <button
                 type="button"
                 onClick={() => void window.contexta.openExternal(pendingAutoCapture.url!)}
-                className="rounded-lg border border-white/10 p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
+                className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
                 title="Open URL in browser"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -906,7 +906,7 @@ function FloatingAssistant() {
             <button
               type="button"
               onClick={() => startCaptureAnalysis(pendingAutoCapture)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400 transition shadow"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition shadow-sm"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Understand
@@ -914,7 +914,7 @@ function FloatingAssistant() {
             <button
               type="button"
               onClick={() => setPendingAutoCapture(null)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white transition"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
               title="Dismiss without using quota"
               aria-label="Dismiss detected content"
             >
@@ -926,13 +926,13 @@ function FloatingAssistant() {
 
       {/* Auto-Detect Notice Chip */}
       {autoNotice && !capture && !showPermissions && !showAccountPanel && !showQuickInput && (
-        <div className="no-drag flex items-center gap-2 rounded-full border border-emerald-400/30 bg-slate-950/90 backdrop-blur-xl px-3 py-1 text-[11px] text-emerald-200 shadow-lg">
+        <div className="no-drag flex items-center gap-2 rounded-full border border-emerald-200 bg-white/95 backdrop-blur-xl px-3 py-1 text-[11px] text-emerald-700 shadow-lg">
           <span className="truncate max-w-[430px]">{autoNotice}</span>
           {permissions?.platform === "darwin" && !permissions.accessibility && (
             <button
               type="button"
               onClick={() => setShowPermissions(true)}
-              className="shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-200 hover:bg-amber-500/30 transition"
+              className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 hover:bg-amber-200 transition"
             >
               Grant Access
             </button>
@@ -940,7 +940,7 @@ function FloatingAssistant() {
           <button
             type="button"
             onClick={() => setAutoNotice(null)}
-            className="text-slate-400 hover:text-white transition"
+            className="text-slate-400 hover:text-slate-700 transition"
             aria-label="Dismiss auto-detect status"
           >
             <X className="h-3 w-3" />
@@ -950,26 +950,26 @@ function FloatingAssistant() {
 
       {/* Error Banner */}
       {errorBanner && !capture && !showPermissions && !showAccountPanel && (
-        <div className="no-drag rounded-xl border border-rose-500/40 bg-slate-950/90 px-3 py-1.5 text-[11px] text-rose-300 shadow-lg">
+        <div className="no-drag rounded-xl border border-rose-200 bg-white/95 px-3 py-1.5 text-[11px] text-rose-700 shadow-lg">
           {errorBanner}
         </div>
       )}
 
       {/* Account & Plan Panel */}
       {showAccountPanel && !capture && !showPermissions && (
-        <div className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/92 backdrop-blur-2xl p-4 text-slate-100 shadow-2xl space-y-3">
+        <div className="no-drag w-full rounded-2xl border border-slate-200 bg-white/96 backdrop-blur-2xl p-4 text-slate-900 shadow-2xl space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xs font-semibold text-white">
+              <div className="text-xs font-semibold text-slate-900">
                 {user ? profile?.email || user.email || "Signed in" : "Sign in to Contexta"}
               </div>
-              <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+              <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                 {user ? (
                   <>
-                    <Coins className="h-3 w-3 text-amber-400 shrink-0" />
+                    <Coins className="h-3 w-3 text-amber-500 shrink-0" />
                     <span>
                       {PLAN_LABELS[userPlan]} Plan ·{" "}
-                      <strong className="text-white">{totalCredits.toLocaleString()} credits</strong>{" "}
+                      <strong className="text-slate-900">{totalCredits.toLocaleString()} credits</strong>{" "}
                       ({subCredits.toLocaleString()} plan + {topupCredits.toLocaleString()} add-on)
                     </span>
                   </>
@@ -981,7 +981,7 @@ function FloatingAssistant() {
             <button
               type="button"
               onClick={() => setShowAccountPanel(false)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
               <X className="h-4 w-4" />
             </button>
@@ -994,7 +994,7 @@ function FloatingAssistant() {
               <button
                 type="button"
                 onClick={openWorkspaceBilling}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500 transition shadow-sm"
               >
                 <Crown className="h-3.5 w-3.5" />
                 {paidPlan ? "Plans & Add Credits" : "Upgrade & Add Credits"}
@@ -1002,7 +1002,7 @@ function FloatingAssistant() {
               <button
                 type="button"
                 onClick={openBillingPlans}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
               >
                 <CreditCard className="h-3.5 w-3.5" />
                 Web Billing
@@ -1013,7 +1013,7 @@ function FloatingAssistant() {
                   setShowAccountPanel(false);
                   void window.contexta.openWorkspace("history");
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
                 Open Workspace
@@ -1024,7 +1024,7 @@ function FloatingAssistant() {
                   setShowAccountPanel(false);
                   void window.contexta.openWorkspace("studio");
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
               >
                 <Sliders className="h-3.5 w-3.5" />
                 Studio
@@ -1035,10 +1035,10 @@ function FloatingAssistant() {
                   setShowAccountPanel(false);
                   setShowPermissions(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
               >
                 <ShieldAlert
-                  className={`h-3.5 w-3.5 ${needsAttention ? "text-amber-400" : "text-emerald-400"}`}
+                  className={`h-3.5 w-3.5 ${needsAttention ? "text-amber-500" : "text-emerald-600"}`}
                 />
                 Permissions
               </button>
@@ -1046,7 +1046,7 @@ function FloatingAssistant() {
                 type="button"
                 disabled={updater.checking}
                 onClick={() => void updater.checkForUpdates(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${updater.checking ? "animate-spin" : ""}`} />
                 {updater.shellVersion ? `v${updater.shellVersion} · Check Updates` : "Check Updates"}
@@ -1054,7 +1054,7 @@ function FloatingAssistant() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-400 hover:bg-white/5 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
@@ -1062,7 +1062,7 @@ function FloatingAssistant() {
               <button
                 type="button"
                 onClick={() => void handleQuitApp()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/25 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/15 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
               >
                 Quit App
               </button>
@@ -1078,10 +1078,10 @@ function FloatingAssistant() {
             e.preventDefault();
             submitQuickInput();
           }}
-          className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-2xl p-3 shadow-2xl space-y-2"
+          className="no-drag w-full rounded-2xl border border-slate-200 bg-white/96 backdrop-blur-2xl p-3 shadow-2xl space-y-2"
         >
           {quickInputHint && (
-            <div className="flex items-center justify-between gap-2 text-[11px] text-amber-300">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-amber-800">
               <span>{quickInputHint}</span>
               <button
                 type="button"
@@ -1090,7 +1090,7 @@ function FloatingAssistant() {
                   setShowPermissions(true);
                   void window.contexta.openPermissionSettings("accessibility");
                 }}
-                className="shrink-0 rounded-lg bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-200 hover:bg-amber-500/30 transition"
+                className="shrink-0 rounded-lg bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 hover:bg-amber-200 transition"
               >
                 Enable Access
               </button>
@@ -1103,12 +1103,12 @@ function FloatingAssistant() {
               value={quickInputText}
               onChange={(e) => setQuickInputText(e.target.value)}
               placeholder="Paste a URL (https://...) or any text snippet..."
-              className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white"
             />
             <button
               type="submit"
               disabled={!quickInputText.trim()}
-              className="rounded-xl bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 disabled:opacity-40 transition"
+              className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40 transition"
             >
               Analyze
             </button>

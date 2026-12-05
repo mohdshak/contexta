@@ -557,7 +557,7 @@ function openWorkspaceWindow(tab: "history" | "studio" | "billing" = "history"):
     height: 740,
     minWidth: 840,
     minHeight: 560,
-    backgroundColor: "#07090f",
+    backgroundColor: "#f8fafc",
     title: "Contexta Workspace",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     ...(process.platform === "darwin" ? { trafficLightPosition: { x: 16, y: 18 } } : {}),

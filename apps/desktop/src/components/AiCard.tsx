@@ -63,19 +63,19 @@ const PERSONAS: { id: PersonaId; label: string }[] = [
 const MODE_META: Record<CapturePayload["mode"], { label: string; badgeClass: string }> = {
   text: {
     label: "Selected Text",
-    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-400/30",
+    badgeClass: "bg-sky-50 text-sky-700 border-sky-200",
   },
   url: {
     label: "URL Context",
-    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
   },
   region: {
     label: "Region Crop",
-    badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-400/30",
+    badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
   },
   screen: {
     label: "Full Screen",
-    badgeClass: "bg-purple-500/15 text-purple-300 border-purple-400/30",
+    badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
   },
 };
 
@@ -160,16 +160,16 @@ export function AiCard({
   }
 
   return (
-    <div className="no-drag w-full rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-2xl text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[500px]">
+    <div className="no-drag w-full rounded-2xl border border-slate-200 bg-white/96 backdrop-blur-2xl text-slate-900 shadow-[0_18px_48px_rgba(15,23,42,0.16)] overflow-hidden flex flex-col max-h-[500px]">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5 bg-slate-50/70">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium shrink-0 ${meta.badgeClass}`}
           >
             {meta.label}
           </span>
-          <span className="truncate text-[11px] text-slate-400">{previewSummary}</span>
+          <span className="truncate text-[11px] text-slate-500">{previewSummary}</span>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -188,12 +188,12 @@ export function AiCard({
               void handleInsert(target, "header");
             }}
             disabled={!analysis && !capture.content && !capture.url}
-            className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2 py-1 text-[10px] font-medium text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-40 transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[10px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 transition"
             title="Insert output directly into your active app"
           >
             {insertedId === "header" ? (
               <>
-                <Check className="h-3 w-3 text-emerald-400" />
+                <Check className="h-3 w-3 text-emerald-600" />
                 <span>Inserted</span>
               </>
             ) : (
@@ -207,11 +207,11 @@ export function AiCard({
             type="button"
             onClick={() => void handleCopy()}
             disabled={!analysis && !capture.content && !capture.url}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40 transition"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-40 transition"
             title="Copy answer"
           >
             {copied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
+              <Check className="h-3.5 w-3.5 text-emerald-600" />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
@@ -219,7 +219,7 @@ export function AiCard({
           <button
             type="button"
             onClick={() => void window.contexta.openWorkspace("history")}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition"
             title="Open thread in Workspace"
           >
             <LayoutGrid className="h-3.5 w-3.5" />
@@ -230,8 +230,8 @@ export function AiCard({
             disabled={!analysis?.captureId}
             className={`rounded-lg p-1.5 transition disabled:opacity-40 ${
               pinned
-                ? "text-amber-400 bg-amber-400/10"
-                : "text-slate-400 hover:bg-white/10 hover:text-white"
+                ? "text-amber-600 bg-amber-100"
+                : "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
             }`}
             title="Pin capture"
           >
@@ -240,7 +240,7 @@ export function AiCard({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition"
             title="Collapse card"
           >
             <X className="h-3.5 w-3.5" />
@@ -249,7 +249,7 @@ export function AiCard({
       </div>
 
       {/* Persona Switcher */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2 bg-white/[0.02]">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2 bg-slate-50/40">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] uppercase tracking-wider text-slate-500 mr-0.5">
             Persona
@@ -271,29 +271,29 @@ export function AiCard({
                 }}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition disabled:opacity-50 ${
                   active
-                    ? "bg-indigo-500 text-white shadow-sm"
-                    : "bg-white/5 text-slate-300 hover:bg-white/10"
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
                 }`}
                 title={locked ? "Custom personas unlock on Plus, Pro & Max" : `Switch to ${item.label}`}
               >
                 <span>{item.label}</span>
-                {locked && <Crown className="h-2.5 w-2.5 text-amber-400" />}
+                {locked && <Crown className="h-2.5 w-2.5 text-amber-500" />}
               </button>
             );
           })}
         </div>
 
         {analysis?.remainingQuota !== undefined && analysis.remainingQuota !== null && (
-          <span className="text-[10px] text-slate-400 shrink-0">
+          <span className="text-[10px] font-medium text-slate-500 shrink-0">
             {analysis.remainingQuota.toLocaleString()} cr left
           </span>
         )}
       </div>
 
       {/* Body */}
-      <div ref={scrollRef} className="contexta-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3">
+      <div ref={scrollRef} className="contexta-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-white">
         {capture.previewDataUrl && (
-          <div className="rounded-xl border border-white/10 bg-black/40 overflow-hidden">
+          <div className="rounded-xl border border-slate-200 bg-slate-100 overflow-hidden">
             <img
               src={capture.previewDataUrl}
               alt="Captured preview"
@@ -303,21 +303,21 @@ export function AiCard({
         )}
 
         {analyzing && (
-          <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-4 flex items-center gap-3 text-xs text-indigo-200">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-400 shrink-0" />
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 flex items-center gap-3 text-xs text-indigo-700">
+            <Loader2 className="h-4 w-4 animate-spin text-indigo-600 shrink-0" />
             <span>Expanding context with Gemini Flash...</span>
           </div>
         )}
 
         {!analyzing && analyzeError && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2.5">
-            <p className="text-xs text-amber-100 leading-relaxed">{analyzeError.message}</p>
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2.5">
+            <p className="text-xs text-amber-900 leading-relaxed">{analyzeError.message}</p>
 
             {analyzeError.kind === "auth" && (
               <button
                 type="button"
                 onClick={onSignIn}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 transition"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In via Browser
@@ -328,7 +328,7 @@ export function AiCard({
               <button
                 type="button"
                 onClick={onUpgrade}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 transition"
               >
                 <Crown className="h-3.5 w-3.5" />
                 View Plans &amp; Add Credits
@@ -339,7 +339,7 @@ export function AiCard({
               <button
                 type="button"
                 onClick={onCaptureRegionFallback}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 transition"
               >
                 <Camera className="h-3.5 w-3.5" />
                 {analyzeError.kind === "payload"
@@ -352,7 +352,7 @@ export function AiCard({
               <button
                 type="button"
                 onClick={onRetryAnalyze}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/15 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Retry
@@ -363,9 +363,9 @@ export function AiCard({
 
         {!analyzing && analysis && (
           <>
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-300">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-700">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>Expanded Context</span>
                 </div>
@@ -376,7 +376,7 @@ export function AiCard({
             {/* Context-Aware Action Pills */}
             <div className="space-y-1.5">
               <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-500">
-                <Wand2 className="h-3 w-3 text-indigo-400" />
+                <Wand2 className="h-3 w-3 text-indigo-600" />
                 <span>Quick AI Actions</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -386,10 +386,10 @@ export function AiCard({
                     type="button"
                     disabled={sendingChat}
                     onClick={() => submitQuestion(action.prompt, action.label)}
-                    className="inline-flex items-center gap-1 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/25 hover:text-white disabled:opacity-50 transition"
+                    className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 transition"
                     title={action.prompt}
                   >
-                    <Wand2 className="h-2.5 w-2.5 text-indigo-400" />
+                    <Wand2 className="h-2.5 w-2.5 text-indigo-600" />
                     <span>{action.label}</span>
                   </button>
                 ))}
@@ -397,7 +397,7 @@ export function AiCard({
             </div>
 
             {insertNotice && (
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
                 {insertNotice}
               </div>
             )}
@@ -414,7 +414,7 @@ export function AiCard({
                       type="button"
                       disabled={sendingChat}
                       onClick={() => submitQuestion(q)}
-                      className="text-left rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-slate-200 hover:border-indigo-400/50 hover:bg-indigo-500/10 disabled:opacity-50 transition"
+                      className="text-left rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 transition"
                     >
                       {q}
                     </button>
@@ -429,21 +429,21 @@ export function AiCard({
                   msg.role === "user" ? (
                     <div
                       key={idx}
-                      className="ml-auto max-w-[85%] rounded-xl bg-indigo-500/25 border border-indigo-400/30 px-3 py-2 text-xs text-white"
+                      className="ml-auto max-w-[85%] rounded-xl bg-indigo-600 px-3 py-2 text-xs text-white shadow-sm"
                     >
                       {msg.content}
                     </div>
                   ) : (
                     <div
                       key={idx}
-                      className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 space-y-2"
+                      className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 space-y-2"
                     >
                       <MarkdownView content={msg.content} />
-                      <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-white/5">
+                      <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-200">
                         <button
                           type="button"
                           onClick={() => void window.contexta.copyText(msg.content)}
-                          className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-0.5 text-[10px] text-slate-300 hover:bg-white/10 transition"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-600 hover:bg-slate-100 transition"
                         >
                           <Copy className="h-2.5 w-2.5" />
                           Copy
@@ -451,11 +451,11 @@ export function AiCard({
                         <button
                           type="button"
                           onClick={() => void handleInsert(msg.content, `msg-${idx}`)}
-                          className="inline-flex items-center gap-1 rounded-md border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-200 hover:bg-indigo-500/25 transition"
+                          className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-100 transition"
                         >
                           {insertedId === `msg-${idx}` ? (
                             <>
-                              <Check className="h-2.5 w-2.5 text-emerald-400" />
+                              <Check className="h-2.5 w-2.5 text-emerald-600" />
                               Inserted
                             </>
                           ) : (
@@ -473,14 +473,14 @@ export function AiCard({
             )}
 
             {sendingChat && (
-              <div className="flex items-center gap-2 text-xs text-slate-400 px-1">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+              <div className="flex items-center gap-2 text-xs text-slate-500 px-1">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
                 <span>Thinking...</span>
               </div>
             )}
 
             {chatError && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-[11px] text-rose-300">
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] text-rose-700">
                 {chatError}
               </div>
             )}
@@ -494,7 +494,7 @@ export function AiCard({
           e.preventDefault();
           submitQuestion(questionInput);
         }}
-        className="flex items-center gap-2 border-t border-white/10 px-3 py-2.5 bg-black/25"
+        className="flex items-center gap-2 border-t border-slate-200 px-3 py-2.5 bg-slate-50/80"
       >
         <input
           type="text"
@@ -506,12 +506,12 @@ export function AiCard({
               ? "Ask a follow-up question..."
               : "Capture content first to start Q&A..."
           }
-          className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 disabled:opacity-50"
+          className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={!questionInput.trim() || !analysis?.captureId || analyzing || sendingChat}
-          className="rounded-xl bg-indigo-500 p-2 text-white hover:bg-indigo-400 disabled:opacity-40 transition"
+          className="rounded-xl bg-indigo-600 p-2 text-white hover:bg-indigo-500 disabled:opacity-40 transition"
           aria-label="Send follow-up question"
         >
           <Send className="h-3.5 w-3.5" />
