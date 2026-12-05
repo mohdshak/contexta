@@ -145,15 +145,60 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Activate local currency automatically if configured on this Stripe Price's currency_options.
+    // Activate local currency automatically if configured on this Stripe Price's currency_options,
+    // and ensure a stored customer whose billing currency is locked in Stripe (e.g. INR from an
+    // earlier Adaptive Pricing checkout) doesn't break subsequent subscription checkouts.
+    let usableCustomerId: string | undefined;
+    let lockedCustomerCurrency: string | null = null;
+    let customerEmailFallback = email;
+
+    if (typeof existingCustomerId === "string" && existingCustomerId.startsWith("cus_")) {
+      try {
+        const existingCustomer = await stripe.customers.retrieve(existingCustomerId);
+        if (!("deleted" in existingCustomer && existingCustomer.deleted)) {
+          usableCustomerId = existingCustomer.id;
+          lockedCustomerCurrency = existingCustomer.currency?.toLowerCase() ?? null;
+          if (!customerEmailFallback && existingCustomer.email) {
+            customerEmailFallback = existingCustomer.email;
+          }
+        }
+      } catch {
+        // Customer may belong to another Stripe mode/account or no longer exist; fall back to email.
+      }
+    }
+
+    const baseCurrency = price.currency.toLowerCase();
+    const supportedCurrencies = new Set<string>([
+      baseCurrency,
+      ...Object.keys(price.currency_options ?? {}).map((c) => c.toLowerCase()),
+    ]);
+
+    if (
+      checkoutMode === "subscription" &&
+      usableCustomerId &&
+      lockedCustomerCurrency &&
+      !supportedCurrencies.has(lockedCustomerCurrency)
+    ) {
+      usableCustomerId = undefined;
+    }
+
     const preferredCurrency = detectPreferredCurrency(req, body.currency);
-    const priceCurrencyOptions = price.currency_options ?? {};
-    const matchedCurrency =
+    let matchedCurrency: string | undefined;
+    if (
+      usableCustomerId &&
+      lockedCustomerCurrency &&
+      supportedCurrencies.has(lockedCustomerCurrency)
+    ) {
+      matchedCurrency =
+        lockedCustomerCurrency !== baseCurrency ? lockedCustomerCurrency : undefined;
+    } else if (
+      !(usableCustomerId && lockedCustomerCurrency) &&
       preferredCurrency &&
-      preferredCurrency !== price.currency.toLowerCase() &&
-      Object.prototype.hasOwnProperty.call(priceCurrencyOptions, preferredCurrency)
-        ? preferredCurrency
-        : undefined;
+      preferredCurrency !== baseCurrency &&
+      supportedCurrencies.has(preferredCurrency)
+    ) {
+      matchedCurrency = preferredCurrency;
+    }
 
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || req.nextUrl.origin;
@@ -162,8 +207,10 @@ export async function POST(req: NextRequest) {
         ? body.returnPath
         : "/billing";
 
-    const hasExistingCustomer =
-      typeof existingCustomerId === "string" && existingCustomerId.startsWith("cus_");
+    const useAdaptivePricing =
+      !matchedCurrency &&
+      !(checkoutMode === "subscription" && usableCustomerId && lockedCustomerCurrency) &&
+      process.env.STRIPE_ADAPTIVE_PRICING === "true";
 
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       mode: checkoutMode,
@@ -175,9 +222,7 @@ export async function POST(req: NextRequest) {
       allow_promotion_codes: true,
       tax_id_collection: { enabled: true },
       ...(matchedCurrency ? { currency: matchedCurrency } : {}),
-      ...(!matchedCurrency && process.env.STRIPE_ADAPTIVE_PRICING === "true"
-        ? { adaptive_pricing: { enabled: true } }
-        : {}),
+      ...(useAdaptivePricing ? { adaptive_pricing: { enabled: true } } : {}),
       ...(process.env.STRIPE_AUTOMATIC_TAX === "true"
         ? { automatic_tax: { enabled: true } }
         : {}),
@@ -191,16 +236,16 @@ export async function POST(req: NextRequest) {
             },
           }
         : {}),
-      ...(hasExistingCustomer
+      ...(usableCustomerId
         ? {
-            customer: existingCustomerId,
+            customer: usableCustomerId,
             customer_update: {
               address: "auto",
               name: "auto",
             },
           }
-        : email
-          ? { customer_email: email }
+        : customerEmailFallback
+          ? { customer_email: customerEmailFallback }
           : {}),
       success_url: `${appUrl}${safeReturnPath}?upgrade=success&checkout=success&kind=${kind}`,
       cancel_url: `${appUrl}${safeReturnPath}?upgrade=cancelled&checkout=cancelled`,
@@ -221,6 +266,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     console.error("[POST /api/stripe/checkout] Error:", err);
+    if (err instanceof Stripe.errors.StripeError) {
+      return NextResponse.json(
+        {
+          error: err.code || "STRIPE_ERROR",
+          message: err.message || "Failed to create Stripe Checkout session.",
+        },
+        {
+          status:
+            err.statusCode && err.statusCode >= 400 && err.statusCode < 500
+              ? err.statusCode
+              : 500,
+        }
+      );
+    }
     return NextResponse.json(
       { error: "INTERNAL_ERROR", message: "Failed to create Stripe Checkout session." },
       { status: 500 }
