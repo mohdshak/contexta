@@ -15,7 +15,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { UpgradeBanner } from "@/components/UpgradeBanner";
-import { MAC_DMG_FILENAME, MAC_DMG_URL, RELEASES_URL } from "@/lib/downloads";
+import { MAC_DMG_FILENAME, MAC_DMG_URL } from "@/lib/downloads";
 
 const CAPTURE_MODES = [
   {
@@ -171,15 +171,7 @@ export default function HomePage() {
               className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
             >
               <Download className="h-4 w-4" />
-              macOS (.dmg)
-            </a>
-            <a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-3 text-sm font-medium text-slate-300 hover:bg-slate-800 transition"
-            >
-              Windows (.exe)
+              Download for macOS (.dmg)
             </a>
           </div>
 

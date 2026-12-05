@@ -6,7 +6,7 @@ export const MAC_DMG_URL = "/api/desktop/download";
 
 export const RELEASES_URL = "https://github.com/mohdshak/contexta/releases/latest";
 
-export type ClientPlatform = "mac" | "windows" | "other";
+export type ClientPlatform = "mac" | "other";
 
 export interface InstallerTarget {
   platform: ClientPlatform;
@@ -19,32 +19,16 @@ export interface InstallerTarget {
 export function detectClientPlatform(): ClientPlatform {
   if (typeof navigator === "undefined") return "mac";
   const ua = `${navigator.userAgent} ${navigator.platform}`.toLowerCase();
-  if (ua.includes("mac")) return "mac";
-  if (ua.includes("win")) return "windows";
-  return "other";
+  return ua.includes("mac") ? "mac" : "other";
 }
 
 export function getRecommendedInstaller(): InstallerTarget {
-  const platform = detectClientPlatform();
-  if (platform === "mac") {
-    return {
-      platform,
-      label: `macOS Apple Silicon (${MAC_DMG_FILENAME})`,
-      filename: MAC_DMG_FILENAME,
-      url: MAC_DMG_URL,
-      isDirectFile: true,
-    };
-  }
-
   return {
-    platform,
-    label:
-      platform === "windows"
-        ? `Windows & GitHub Releases (v${DESKTOP_VERSION})`
-        : `Desktop Installers (v${DESKTOP_VERSION})`,
-    filename: null,
-    url: RELEASES_URL,
-    isDirectFile: false,
+    platform: detectClientPlatform(),
+    label: `macOS Apple Silicon (${MAC_DMG_FILENAME})`,
+    filename: MAC_DMG_FILENAME,
+    url: MAC_DMG_URL,
+    isDirectFile: true,
   };
 }
 

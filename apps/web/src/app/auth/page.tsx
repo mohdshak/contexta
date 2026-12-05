@@ -346,7 +346,7 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                     rel="noreferrer"
                     className="text-slate-400 hover:text-slate-200 transition"
                   >
-                    Windows &amp; all releases
+                    All macOS releases
                   </a>
                   <button
                     type="button"
