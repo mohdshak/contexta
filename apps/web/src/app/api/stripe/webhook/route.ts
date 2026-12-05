@@ -102,6 +102,7 @@ export async function POST(req: NextRequest) {
         uid: string;
         customerId: string | null;
         packId: PackId;
+        sessionId: string;
       }
     | {
         kind: "subscription_grant";
@@ -110,6 +111,7 @@ export async function POST(req: NextRequest) {
         subscriptionId: string | null;
         planId: PaidPlanId;
         invoiceId: string | null;
+        sessionId: string | null;
         currentPeriodEnd: string | null;
         subscriptionStatus: string;
         reason: string;
@@ -124,88 +126,154 @@ export async function POST(req: NextRequest) {
         subscriptionStatus: string;
         currentPeriodEnd: string | null;
         cancelAtPeriodEnd: boolean;
+      }
+    | {
+        kind: "payment_notice";
+        uid: string;
+        customerId: string | null;
+        subscriptionId: string | null;
+        reason: string;
+        statusToSet?: string;
       };
+
+  async function resolveCheckoutFulfillment(
+    session: Stripe.Checkout.Session,
+    asyncConfirmed = false
+  ): Promise<ResolvedAction | null> {
+    const customerId = extractCustomerId(session.customer);
+    const uid =
+      session.client_reference_id ??
+      session.metadata?.uid ??
+      (await resolveUidByCustomerId(customerId));
+
+    if (!uid) return null;
+
+    let priceId: string | null = null;
+    try {
+      const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 5 });
+      priceId = lineItems.data[0]?.price?.id ?? null;
+    } catch {
+      // Metadata fallback handles missing line item lookup cleanly.
+    }
+
+    const metaKind = session.metadata?.kind;
+    const metaPack = session.metadata?.packId as PackId | undefined;
+    const resolvedPack =
+      (metaPack && metaPack in TOPUP_PACKS ? metaPack : null) ??
+      resolvePackByStripePriceId(priceId);
+
+    const isPaid =
+      asyncConfirmed ||
+      session.payment_status === "paid" ||
+      session.payment_status === "no_payment_required";
+
+    if (metaKind === "topup" || (session.mode === "payment" && resolvedPack)) {
+      const packId = resolvedPack ?? "pack_500";
+      if (!isPaid) {
+        return {
+          kind: "payment_notice",
+          uid,
+          customerId,
+          subscriptionId: null,
+          reason: `Pending confirmation for ${TOPUP_PACKS[packId].name}`,
+        };
+      }
+      return {
+        kind: "topup",
+        uid,
+        customerId,
+        packId,
+        sessionId: session.id,
+      };
+    }
+
+    const metaPlan = session.metadata?.planId as PaidPlanId | undefined;
+    let planId: PaidPlanId =
+      (metaPlan && (metaPlan === "plus" || metaPlan === "pro" || metaPlan === "max")
+        ? metaPlan
+        : null) ??
+      resolvePlanByStripePriceId(priceId) ??
+      "pro";
+
+    const subscriptionId =
+      typeof session.subscription === "string"
+        ? session.subscription
+        : session.subscription?.id ?? null;
+    let currentPeriodEnd: string | null = null;
+    let subscriptionStatus = isPaid ? "active" : "incomplete";
+
+    if (subscriptionId) {
+      try {
+        const sub = await stripe.subscriptions.retrieve(subscriptionId);
+        const subPriceId = extractSubscriptionPriceId(sub);
+        planId = resolvePlanByStripePriceId(subPriceId) ?? planId;
+        currentPeriodEnd = extractSubscriptionPeriodEnd(sub);
+        subscriptionStatus = sub.status;
+      } catch {
+        // Keep checkout metadata defaults.
+      }
+    }
+
+    if (!isPaid && subscriptionStatus !== "active" && subscriptionStatus !== "trialing") {
+      return {
+        kind: "payment_notice",
+        uid,
+        customerId,
+        subscriptionId,
+        statusToSet: subscriptionStatus,
+        reason: `Awaiting payment confirmation (${PLANS[planId].name})`,
+      };
+    }
+
+    const invoiceId =
+      typeof session.invoice === "string" ? session.invoice : session.invoice?.id ?? null;
+
+    return {
+      kind: "subscription_grant",
+      uid,
+      customerId,
+      subscriptionId,
+      planId,
+      invoiceId,
+      sessionId: session.id,
+      currentPeriodEnd,
+      subscriptionStatus,
+      reason: `Subscribed to ${PLANS[planId].name}`,
+      ledgerType: "grant",
+    };
+  }
 
   let resolvedAction: ResolvedAction | null = null;
 
   try {
     if (event.type === "checkout.session.completed") {
+      resolvedAction = await resolveCheckoutFulfillment(
+        event.data.object as Stripe.Checkout.Session,
+        false
+      );
+    } else if (event.type === "checkout.session.async_payment_succeeded") {
+      resolvedAction = await resolveCheckoutFulfillment(
+        event.data.object as Stripe.Checkout.Session,
+        true
+      );
+    } else if (event.type === "checkout.session.async_payment_failed") {
       const session = event.data.object as Stripe.Checkout.Session;
       const customerId = extractCustomerId(session.customer);
       const uid =
         session.client_reference_id ??
         session.metadata?.uid ??
         (await resolveUidByCustomerId(customerId));
-
       if (uid) {
-        let priceId: string | null = null;
-        try {
-          const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 5 });
-          priceId = lineItems.data[0]?.price?.id ?? null;
-        } catch {
-          // Metadata fallback handles missing line item lookup cleanly.
-        }
-
-        const metaKind = session.metadata?.kind;
-        const metaPack = session.metadata?.packId as PackId | undefined;
-        const resolvedPack =
-          (metaPack && metaPack in TOPUP_PACKS ? metaPack : null) ??
-          resolvePackByStripePriceId(priceId);
-
-        if (metaKind === "topup" || (session.mode === "payment" && resolvedPack)) {
-          const packId = resolvedPack ?? "pack_500";
-          resolvedAction = {
-            kind: "topup",
-            uid,
-            customerId,
-            packId,
-          };
-        } else {
-          const metaPlan = session.metadata?.planId as PaidPlanId | undefined;
-          let planId: PaidPlanId =
-            (metaPlan && (metaPlan === "plus" || metaPlan === "pro" || metaPlan === "max")
-              ? metaPlan
-              : null) ??
-            resolvePlanByStripePriceId(priceId) ??
-            "pro";
-
-          const subscriptionId =
+        resolvedAction = {
+          kind: "payment_notice",
+          uid,
+          customerId,
+          subscriptionId:
             typeof session.subscription === "string"
               ? session.subscription
-              : session.subscription?.id ?? null;
-          let currentPeriodEnd: string | null = null;
-          let subscriptionStatus = "active";
-
-          if (subscriptionId) {
-            try {
-              const sub = await stripe.subscriptions.retrieve(subscriptionId);
-              const subPriceId = extractSubscriptionPriceId(sub);
-              planId = resolvePlanByStripePriceId(subPriceId) ?? planId;
-              currentPeriodEnd = extractSubscriptionPeriodEnd(sub);
-              subscriptionStatus = sub.status;
-            } catch {
-              // Keep checkout metadata defaults.
-            }
-          }
-
-          const invoiceId =
-            typeof session.invoice === "string"
-              ? session.invoice
-              : session.invoice?.id ?? null;
-
-          resolvedAction = {
-            kind: "subscription_grant",
-            uid,
-            customerId,
-            subscriptionId,
-            planId,
-            invoiceId,
-            currentPeriodEnd,
-            subscriptionStatus,
-            reason: `Subscribed to ${PLANS[planId].name}`,
-            ledgerType: "grant",
-          };
-        }
+              : session.subscription?.id ?? null,
+          reason: "Delayed checkout payment failed or expired",
+        };
       }
     } else if (event.type === "invoice.paid") {
       const invoice = event.data.object as Stripe.Invoice;
@@ -244,6 +312,7 @@ export async function POST(req: NextRequest) {
             subscriptionId,
             planId,
             invoiceId: invoice.id ?? null,
+            sessionId: null,
             currentPeriodEnd,
             subscriptionStatus: sub?.status ?? "active",
             reason: `Monthly renewal (${PLANS[planId].name})`,
@@ -311,27 +380,59 @@ export async function POST(req: NextRequest) {
         const normalized = normalizeUserCreditsFromData(userData);
 
         if (resolvedAction.kind === "topup") {
+          const alreadyCreditedSession =
+            userData.lastCreditedTopupSessionId === resolvedAction.sessionId;
           const pack = TOPUP_PACKS[resolvedAction.packId];
-          const nextTopup = normalized.topupCreditsRemaining + pack.credits;
+          const nextTopup = alreadyCreditedSession
+            ? normalized.topupCreditsRemaining
+            : normalized.topupCreditsRemaining + pack.credits;
           tx.set(
             userRef,
             {
               topupCreditsRemaining: nextTopup,
               subscriptionCreditsRemaining: normalized.subscriptionCreditsRemaining,
+              lastCreditedTopupSessionId: resolvedAction.sessionId,
               ...(resolvedAction.customerId ? { stripeCustomerId: resolvedAction.customerId } : {}),
             },
             { merge: true }
           );
 
+          if (!alreadyCreditedSession) {
+            tx.set(db.collection("credit_ledger").doc(), {
+              userId: resolvedAction.uid,
+              type: "topup",
+              amount: pack.credits,
+              bucket: "topup",
+              reason: `Purchased ${pack.name} add-on`,
+              planAfter: normalized.plan,
+              subscriptionAfter: normalized.subscriptionCreditsRemaining,
+              topupAfter: nextTopup,
+              createdAt: FieldValue.serverTimestamp(),
+            });
+          }
+        } else if (resolvedAction.kind === "payment_notice") {
+          tx.set(
+            userRef,
+            {
+              ...(resolvedAction.customerId ? { stripeCustomerId: resolvedAction.customerId } : {}),
+              ...(resolvedAction.subscriptionId
+                ? { stripeSubscriptionId: resolvedAction.subscriptionId }
+                : {}),
+              ...(resolvedAction.statusToSet
+                ? { subscriptionStatus: resolvedAction.statusToSet }
+                : {}),
+            },
+            { merge: true }
+          );
           tx.set(db.collection("credit_ledger").doc(), {
             userId: resolvedAction.uid,
-            type: "topup",
-            amount: pack.credits,
-            bucket: "topup",
-            reason: `Purchased ${pack.name} add-on`,
+            type: "grant",
+            amount: 0,
+            bucket: "subscription",
+            reason: resolvedAction.reason,
             planAfter: normalized.plan,
             subscriptionAfter: normalized.subscriptionCreditsRemaining,
-            topupAfter: nextTopup,
+            topupAfter: normalized.topupCreditsRemaining,
             createdAt: FieldValue.serverTimestamp(),
           });
         } else if (resolvedAction.kind === "subscription_grant") {

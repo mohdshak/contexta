@@ -23,10 +23,56 @@ interface CheckoutRequestBody {
   planId?: PaidPlanId;
   packId?: PackId;
   returnPath?: string;
+  currency?: string;
 }
 
 const VALID_PAID_PLANS = new Set<PaidPlanId>(["plus", "pro", "max"]);
 const VALID_PACKS = new Set<PackId>(["pack_100", "pack_500", "pack_1500"]);
+
+const COUNTRY_TO_CURRENCY: Record<string, string> = {
+  US: "usd",
+  CA: "cad",
+  GB: "gbp",
+  AU: "aud",
+  NZ: "nzd",
+  IN: "inr",
+  SG: "sgd",
+  JP: "jpy",
+  BR: "brl",
+  MX: "mxn",
+  CH: "chf",
+  SE: "sek",
+  NO: "nok",
+  DK: "dkk",
+  PL: "pln",
+  MY: "myr",
+  TH: "thb",
+  AE: "aed",
+  // Eurozone countries
+  DE: "eur",
+  FR: "eur",
+  ES: "eur",
+  IT: "eur",
+  NL: "eur",
+  BE: "eur",
+  AT: "eur",
+  PT: "eur",
+  IE: "eur",
+  FI: "eur",
+  GR: "eur",
+};
+
+function detectPreferredCurrency(req: NextRequest, explicit?: string): string | null {
+  const cleanExplicit = explicit?.trim().toLowerCase();
+  if (cleanExplicit && /^[a-z]{3}$/.test(cleanExplicit)) {
+    return cleanExplicit;
+  }
+  const country = req.headers.get("x-vercel-ip-country")?.trim().toUpperCase();
+  if (country && country in COUNTRY_TO_CURRENCY) {
+    return COUNTRY_TO_CURRENCY[country]!;
+  }
+  return null;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -83,7 +129,9 @@ export async function POST(req: NextRequest) {
     const existingCustomerId = userSnap.data()?.stripeCustomerId;
 
     const stripe = new Stripe(stripeSecretKey);
-    const price = await stripe.prices.retrieve(priceId);
+    const price = await stripe.prices.retrieve(priceId, {
+      expand: ["currency_options"],
+    });
     const checkoutMode: "subscription" | "payment" =
       price.type === "recurring" ? "subscription" : "payment";
 
@@ -97,6 +145,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Activate local currency automatically if configured on this Stripe Price's currency_options.
+    const preferredCurrency = detectPreferredCurrency(req, body.currency);
+    const priceCurrencyOptions = price.currency_options ?? {};
+    const matchedCurrency =
+      preferredCurrency &&
+      preferredCurrency !== price.currency.toLowerCase() &&
+      Object.prototype.hasOwnProperty.call(priceCurrencyOptions, preferredCurrency)
+        ? preferredCurrency
+        : undefined;
+
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || req.nextUrl.origin;
     const safeReturnPath =
@@ -104,11 +162,25 @@ export async function POST(req: NextRequest) {
         ? body.returnPath
         : "/billing";
 
-    const session = await stripe.checkout.sessions.create({
+    const hasExistingCustomer =
+      typeof existingCustomerId === "string" && existingCustomerId.startsWith("cus_");
+
+    const sessionParams: Stripe.Checkout.SessionCreateParams = {
       mode: checkoutMode,
       line_items: [{ price: priceId, quantity: 1 }],
       client_reference_id: uid,
       metadata,
+      locale: "auto",
+      billing_address_collection: "auto",
+      allow_promotion_codes: true,
+      tax_id_collection: { enabled: true },
+      ...(matchedCurrency ? { currency: matchedCurrency } : {}),
+      ...(!matchedCurrency && process.env.STRIPE_ADAPTIVE_PRICING === "true"
+        ? { adaptive_pricing: { enabled: true } }
+        : {}),
+      ...(process.env.STRIPE_AUTOMATIC_TAX === "true"
+        ? { automatic_tax: { enabled: true } }
+        : {}),
       ...(checkoutMode === "subscription" && metadata.planId
         ? {
             subscription_data: {
@@ -119,14 +191,22 @@ export async function POST(req: NextRequest) {
             },
           }
         : {}),
-      ...(typeof existingCustomerId === "string" && existingCustomerId.startsWith("cus_")
-        ? { customer: existingCustomerId }
+      ...(hasExistingCustomer
+        ? {
+            customer: existingCustomerId,
+            customer_update: {
+              address: "auto",
+              name: "auto",
+            },
+          }
         : email
           ? { customer_email: email }
           : {}),
       success_url: `${appUrl}${safeReturnPath}?upgrade=success&checkout=success&kind=${kind}`,
       cancel_url: `${appUrl}${safeReturnPath}?upgrade=cancelled&checkout=cancelled`,
-    });
+    };
+
+    const session = await stripe.checkout.sessions.create(sessionParams);
 
     if (!session.url) {
       return NextResponse.json(

@@ -1315,8 +1315,25 @@ function handleProtocolUrl(rawUrl: string) {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== `${PROTOCOL_SCHEME}:`) return;
 
-    if (parsed.hostname === "open") {
-      if (workspaceWindow && !workspaceWindow.isDestroyed()) {
+    if (parsed.hostname === "open" || parsed.hostname === "billing") {
+      const checkoutStatus =
+        parsed.searchParams.get("checkout") || parsed.searchParams.get("upgrade");
+      if (parsed.hostname === "billing" || parsed.searchParams.get("tab") === "billing") {
+        const win = openWorkspaceWindow("billing");
+        if (checkoutStatus === "success" || checkoutStatus === "cancelled") {
+          const sendStatus = () => {
+            if (!win.isDestroyed()) {
+              win.webContents.send("contexta:checkout-status", checkoutStatus);
+            }
+            mainWindow?.webContents.send("contexta:checkout-status", checkoutStatus);
+          };
+          if (win.webContents.isLoading()) {
+            win.webContents.once("did-finish-load", sendStatus);
+          } else {
+            sendStatus();
+          }
+        }
+      } else if (workspaceWindow && !workspaceWindow.isDestroyed()) {
         workspaceWindow.show();
         workspaceWindow.focus();
       } else {

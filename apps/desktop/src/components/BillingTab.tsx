@@ -37,6 +37,7 @@ export function BillingTab({ profile, checkoutSignal = 0 }: BillingTabProps) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [browserNotice, setBrowserNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,10 +70,13 @@ export function BillingTab({ profile, checkoutSignal = 0 }: BillingTabProps) {
     const key = payload.planId || payload.packId || payload.kind;
     setBusyId(key);
     setError(null);
+    setBrowserNotice(null);
     try {
       const url = await createCheckoutUrl(payload);
-      await window.contexta.openStripeCheckout(url);
-      await load();
+      await window.contexta.openExternal(url);
+      setBrowserNotice(
+        "Checkout opened in your browser (supports Apple Pay, Google Pay, Link, cards & regional payment methods). Credits update automatically once payment completes."
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to open Stripe Checkout.");
     } finally {
@@ -116,6 +120,19 @@ export function BillingTab({ profile, checkoutSignal = 0 }: BillingTabProps) {
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
             {error}
+          </div>
+        )}
+
+        {browserNotice && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-indigo-800">
+            <span>{browserNotice}</span>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500 transition"
+            >
+              Refresh Balance
+            </button>
           </div>
         )}
 

@@ -306,7 +306,7 @@ function BillingPageInner() {
                 </button>
               )}
               <a
-                href="contexta://open"
+                href="contexta://billing?checkout=success"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
