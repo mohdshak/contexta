@@ -226,12 +226,12 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100 flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-5">
-        <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="flex items-center justify-between text-xs text-slate-500">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 hover:text-white transition"
+            className="inline-flex items-center gap-1.5 hover:text-slate-900 transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Contexta
@@ -239,19 +239,19 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
           <a
             href={MAC_DMG_URL}
             download={MAC_DMG_FILENAME}
-            className="inline-flex items-center gap-1 hover:text-indigo-300 transition"
+            className="inline-flex items-center gap-1 hover:text-indigo-600 transition"
           >
             <Download className="h-3.5 w-3.5" />
             Direct .dmg
           </a>
         </div>
 
-        <div className="rounded-3xl border border-slate-800 bg-slate-900/75 p-6 shadow-2xl space-y-5">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl space-y-5">
           <div className="text-center space-y-2">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500/15 border border-indigo-400/30">
-              <div className="h-3.5 w-3.5 rounded-full bg-indigo-400 shadow-[0_0_12px_rgba(129,140,248,0.85)]" />
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 border border-indigo-200">
+              <div className="h-3.5 w-3.5 rounded-full bg-indigo-600 shadow-[0_0_10px_rgba(79,70,229,0.5)]" />
             </div>
-            <h1 className="text-xl font-semibold text-white">
+            <h1 className="text-xl font-semibold text-slate-900">
               {user
                 ? justSignedUp
                   ? "Welcome to Contexta"
@@ -260,7 +260,7 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                   ? "Create your Contexta account"
                   : "Sign in to Contexta"}
             </h1>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-500 leading-relaxed">
               {user
                 ? "Install the desktop app if you haven't yet, then sign in directly inside Contexta or click below to link."
                 : mode === "signup"
@@ -270,50 +270,50 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
           </div>
 
           {!configured && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               Firebase environment variables are missing in this environment.
             </div>
           )}
 
           {!authReady ? (
-            <div className="py-8 text-center text-xs text-slate-400">
+            <div className="py-8 text-center text-xs text-slate-500">
               Checking account session...
             </div>
           ) : user ? (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-center gap-3">
-                <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 flex items-center gap-3">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-wider text-emerald-300 font-medium">
+                  <p className="text-[11px] uppercase tracking-wider text-emerald-700 font-medium">
                     Signed in as
                   </p>
-                  <p className="text-sm font-medium text-white truncate">
+                  <p className="text-sm font-medium text-slate-900 truncate">
                     {user.email || user.displayName || user.uid}
                   </p>
                 </div>
               </div>
 
               {justSignedUp && autoDownloadedTarget && (
-                <div className="rounded-2xl border border-indigo-500/35 bg-indigo-500/10 p-4 space-y-2.5 text-xs">
-                  <div className="flex items-center gap-2 font-medium text-indigo-200">
-                    <Download className="h-4 w-4 text-indigo-400 shrink-0" />
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center gap-2 font-medium text-indigo-800">
+                    <Download className="h-4 w-4 text-indigo-600 shrink-0" />
                     <span>
                       {autoDownloadedTarget.isDirectFile
                         ? `Downloading ${autoDownloadedTarget.filename}`
                         : "Desktop installer page opened"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
                     Once downloaded, open the installer and drag Contexta to Applications. If
                     macOS shows a warning on first launch, run this in Terminal:
                   </p>
-                  <div className="rounded-lg bg-slate-950/90 border border-slate-800 px-2.5 py-2 font-mono text-[11px] text-indigo-300 flex items-center gap-2 overflow-x-auto">
+                  <div className="rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-2 font-mono text-[11px] text-indigo-700 flex items-center gap-2 overflow-x-auto">
                     <Terminal className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                     <code>xattr -cr /Applications/Contexta.app</code>
                   </div>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500">
                     Then open Contexta and sign in directly in the app — or click{" "}
-                    <span className="text-slate-200 font-medium">Link Installed Desktop App</span>{" "}
+                    <span className="text-slate-800 font-medium">Link Installed Desktop App</span>{" "}
                     below.
                   </p>
                 </div>
@@ -323,7 +323,7 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                 <a
                   href={MAC_DMG_URL}
                   download={MAC_DMG_FILENAME}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-slate-200 transition"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition"
                 >
                   <Download className="h-4 w-4" />
                   Download for macOS (.dmg)
@@ -333,7 +333,7 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                   type="button"
                   disabled={busy}
                   onClick={() => void handleOpenDesktopApp()}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50 transition"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 transition"
                 >
                   <ExternalLink className="h-4 w-4" />
                   Link Installed Desktop App
@@ -344,14 +344,14 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                     href={RELEASES_URL}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-slate-400 hover:text-slate-200 transition"
+                    className="text-slate-500 hover:text-slate-800 transition"
                   >
                     All macOS releases
                   </a>
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
-                    className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition"
+                    className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 transition"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Sign Out
@@ -362,7 +362,7 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
           ) : (
             <div className="space-y-4">
               {/* Explicit Sign Up / Sign In Tab Switcher */}
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-950/70 p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -372,8 +372,8 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                   }}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition ${
                     mode === "signup"
-                      ? "bg-indigo-500 text-white shadow"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   <UserPlus className="h-3.5 w-3.5" />
@@ -388,8 +388,8 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                   }}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition ${
                     mode === "signin"
-                      ? "bg-indigo-500 text-white shadow"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   <LogIn className="h-3.5 w-3.5" />
@@ -401,15 +401,15 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                 type="button"
                 disabled={busy || !configured}
                 onClick={() => void handleGoogleAuth()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-slate-200 disabled:opacity-50 transition"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 shadow-sm transition"
               >
                 {mode === "signup" ? "Sign up with Google" : "Continue with Google"}
               </button>
 
-              <div className="flex items-center gap-3 text-xs text-slate-500">
-                <div className="h-px flex-1 bg-slate-800" />
+              <div className="flex items-center gap-3 text-xs text-slate-400">
+                <div className="h-px flex-1 bg-slate-200" />
                 <span>or with email</span>
-                <div className="h-px flex-1 bg-slate-800" />
+                <div className="h-px flex-1 bg-slate-200" />
               </div>
 
               <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-3">
@@ -419,7 +419,7 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email address"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
                 />
                 <input
                   type="password"
@@ -427,7 +427,7 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === "signup" ? "Password (min 6 characters)" : "Password"}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
                 />
                 {mode === "signup" && (
                   <input
@@ -436,14 +436,14 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm password"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
                   />
                 )}
 
                 <button
                   type="submit"
                   disabled={busy || !configured}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-50 transition"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 shadow-sm transition"
                 >
                   {mode === "signup" ? (
                     <>
@@ -467,13 +467,13 @@ function AuthFlowCard({ initialMode }: { initialMode: AuthMode }) {
           )}
 
           {status && (
-            <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs text-indigo-200">
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
               {status}
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
               {error}
             </div>
           )}
@@ -487,7 +487,7 @@ export default function AuthPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#070b14] text-slate-400 flex items-center justify-center text-xs">
+        <div className="min-h-screen bg-slate-50 text-slate-500 flex items-center justify-center text-xs">
           Loading authentication...
         </div>
       }

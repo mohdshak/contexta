@@ -146,56 +146,56 @@ export default function DesktopAuthPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/75 p-6 space-y-5 shadow-2xl">
+    <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-xl">
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Home
           </Link>
           {isDesktopConnected && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Desktop Connected
             </span>
           )}
         </div>
 
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-white">Connect Contexta Desktop</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="text-xl font-semibold text-slate-900">Connect Contexta Desktop</h1>
+          <p className="text-sm text-slate-500">
             Link your account with the floating Electron assistant via{" "}
-            <code>contexta://</code>.
+            <code className="text-indigo-700 bg-indigo-50 px-1 py-0.5 rounded">contexta://</code>.
           </p>
         </div>
 
         {!configured && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
             Firebase Client SDK environment variables are not set yet. Populate{" "}
             <code>apps/web/.env.local</code> to enable sign-in.
           </div>
         )}
 
         {!authReady ? (
-          <div className="py-4 text-sm text-slate-400">Checking session...</div>
+          <div className="py-4 text-sm text-slate-500">Checking session...</div>
         ) : user ? (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-1">
-              <div className="flex items-center gap-2 text-xs font-medium text-emerald-300">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
                 Signed in on web
               </div>
-              <div className="text-sm text-white font-medium">{user.email}</div>
+              <div className="text-sm text-slate-900 font-medium">{user.email}</div>
             </div>
 
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleLinkCurrentUser()}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50 transition"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 transition"
             >
               <ExternalLink className="h-4 w-4" />
               {isDesktopConnected ? "Reconnect Contexta Desktop" : "Link Contexta Desktop"}
@@ -205,7 +205,7 @@ export default function DesktopAuthPage() {
               type="button"
               disabled={busy}
               onClick={() => void signOut(getFirebaseClientAuth())}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out / Switch account
@@ -217,32 +217,32 @@ export default function DesktopAuthPage() {
               type="button"
               disabled={busy || !configured}
               onClick={() => void handleGoogleSignIn()}
-              className="w-full rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-slate-200 disabled:opacity-50 transition"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 shadow-sm transition"
             >
               Continue with Google
             </button>
 
-            <div className="space-y-3 border-t border-slate-800 pt-4">
+            <div className="space-y-3 border-t border-slate-200 pt-4">
               <input
                 type="email"
                 placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white"
               />
               <input
                 type="password"
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white"
               />
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={busy || !configured || !email || !password}
                   onClick={() => void handleEmailAuth("signin")}
-                  className="flex-1 rounded-xl bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:opacity-50 transition"
+                  className="flex-1 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 transition"
                 >
                   Sign In
                 </button>
@@ -250,7 +250,7 @@ export default function DesktopAuthPage() {
                   type="button"
                   disabled={busy || !configured || !email || !password}
                   onClick={() => void handleEmailAuth("signup")}
-                  className="flex-1 rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50 transition"
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
                 >
                   Sign Up
                 </button>
@@ -259,8 +259,8 @@ export default function DesktopAuthPage() {
           </>
         )}
 
-        {status && <p className="text-xs text-indigo-300">{status}</p>}
-        {error && <p className="text-xs text-rose-400">{error}</p>}
+        {status && <p className="text-xs text-indigo-700">{status}</p>}
+        {error && <p className="text-xs text-rose-600">{error}</p>}
       </div>
     </main>
   );

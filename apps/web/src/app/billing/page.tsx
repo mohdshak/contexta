@@ -239,33 +239,33 @@ function BillingPageInner() {
   const subPct = Math.min(100, Math.round((subRemaining / Math.max(1, monthlyAllowance)) * 100));
 
   return (
-    <div className="min-h-screen bg-[#07090f] text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07090f]/80 backdrop-blur-xl">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-4">
-            <Link href="/" className="flex items-center gap-2.5 text-lg font-semibold text-white">
-              <span className="h-3 w-3 rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400 shadow-[0_0_12px_rgba(99,102,241,0.85)]" />
+            <Link href="/" className="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+              <span className="h-3 w-3 rounded-full bg-gradient-to-tr from-indigo-600 to-cyan-500 shadow-[0_0_10px_rgba(79,70,229,0.45)]" />
               Contexta
             </Link>
-            <span className="text-slate-600">/</span>
-            <span className="text-sm font-medium text-slate-300">Billing &amp; Credits</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-sm font-medium text-slate-600">Billing &amp; Credits</span>
           </div>
 
           <div className="flex items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Home
             </Link>
             {user ? (
               <>
-                <span className="hidden sm:inline text-xs text-slate-400 px-2">{user.email}</span>
+                <span className="hidden sm:inline text-xs text-slate-500 px-2">{user.email}</span>
                 <button
                   type="button"
                   onClick={() => void signOut(getFirebaseClientAuth())}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out
@@ -274,7 +274,7 @@ function BillingPageInner() {
             ) : (
               <Link
                 href="/auth?mode=signin"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 transition"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In
@@ -286,9 +286,9 @@ function BillingPageInner() {
 
       <main className="mx-auto max-w-6xl px-6 py-10 space-y-10">
         {checkoutStatus === "success" && (
-          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-emerald-100">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-emerald-900 shadow-sm">
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
               <span>
                 Payment complete! Your subscription or credit add-on updates automatically in both
                 Web &amp; Contexta Desktop.
@@ -299,7 +299,7 @@ function BillingPageInner() {
                 <button
                   type="button"
                   onClick={() => void loadSummary(user)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Refresh Balance
@@ -307,7 +307,7 @@ function BillingPageInner() {
               )}
               <a
                 href="contexta://billing?checkout=success"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 Open Desktop App
@@ -317,44 +317,44 @@ function BillingPageInner() {
         )}
 
         {checkoutStatus === "cancelled" && (
-          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 flex items-center gap-2.5 text-sm text-amber-100">
-            <XCircle className="h-5 w-5 text-amber-400 shrink-0" />
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 flex items-center gap-2.5 text-sm text-amber-900 shadow-sm">
+            <XCircle className="h-5 w-5 text-amber-600 shrink-0" />
             <span>Checkout was cancelled. No charges were made.</span>
           </div>
         )}
 
         {error && (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-5 py-3.5 text-sm text-rose-200">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-sm text-rose-700">
             {error}
           </div>
         )}
 
         {!authReady || (user && loading && !summary) ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-12 flex items-center justify-center gap-3 text-slate-400 text-sm">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+          <div className="rounded-2xl border border-slate-200 bg-white p-12 flex items-center justify-center gap-3 text-slate-500 text-sm shadow-sm">
+            <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
             Loading your subscription &amp; credit wallet...
           </div>
         ) : !user ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-10 text-center space-y-4">
-            <Coins className="h-8 w-8 text-indigo-400 mx-auto" />
-            <h1 className="text-2xl font-semibold text-white">
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center space-y-4 shadow-sm">
+            <Coins className="h-8 w-8 text-indigo-600 mx-auto" />
+            <h1 className="text-2xl font-semibold text-slate-900">
               Sign in to manage your Contexta Plan &amp; Credits
             </h1>
-            <p className="text-sm text-slate-400 max-w-md mx-auto">
+            <p className="text-sm text-slate-600 max-w-md mx-auto">
               View your remaining monthly and add-on credits, upgrade subscriptions, or purchase
               non-expiring credit packs.
             </p>
             <div className="flex items-center justify-center gap-3 pt-2">
               <Link
                 href="/auth?mode=signin"
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition"
               >
                 <LogIn className="h-4 w-4" />
                 Sign In to Account
               </Link>
               <Link
                 href="/auth?mode=signup"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 transition"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
               >
                 Create Free Account
               </Link>
@@ -363,31 +363,31 @@ function BillingPageInner() {
         ) : summary ? (
           <>
             {/* Wallet & Current Subscription Overview */}
-            <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/90 to-slate-950/90 p-6 sm:p-7 space-y-6">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 space-y-6 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3 py-1 text-xs font-semibold text-indigo-200">
-                      <Crown className="h-3.5 w-3.5 text-amber-400" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                      <Crown className="h-3.5 w-3.5 text-amber-500" />
                       {activePlanMeta?.name ?? "Free"} Plan
                     </span>
                     {summary.user.subscriptionStatus && (
-                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 capitalize">
+                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 capitalize">
                         {summary.user.subscriptionStatus.replace("_", " ")}
                       </span>
                     )}
                     {summary.user.cancelAtPeriodEnd && summary.user.currentPeriodEnd && (
-                      <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] text-amber-200">
+                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] text-amber-800">
                         Cancels {formatDateLabel(summary.user.currentPeriodEnd)}
                       </span>
                     )}
                   </div>
-                  <h1 className="text-2xl sm:text-3xl font-semibold text-white">
+                  <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900">
                     {totalRemaining.toLocaleString()} credits available
                   </h1>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Active AI model tier:{" "}
-                    <span className="text-slate-200 font-medium">
+                    <span className="text-slate-800 font-medium">
                       {activePlanMeta?.modelLabel ?? "Gemini 3.5 Flash Lite"}
                     </span>
                     {summary.user.currentPeriodEnd && !summary.user.cancelAtPeriodEnd
@@ -401,7 +401,7 @@ function BillingPageInner() {
                     type="button"
                     disabled={loading}
                     onClick={() => void loadSummary(user)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
                     Refresh
@@ -411,7 +411,7 @@ function BillingPageInner() {
                       type="button"
                       disabled={busyAction === "portal"}
                       onClick={() => void openCustomerPortal()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-indigo-100 hover:bg-indigo-500/25 disabled:opacity-50 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 transition"
                     >
                       <CreditCard className="h-3.5 w-3.5" />
                       {busyAction === "portal" ? "Opening..." : "Manage Subscription"}
@@ -421,16 +421,16 @@ function BillingPageInner() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-medium">Monthly Plan Credits</span>
-                    <span className="text-white font-semibold">
+                    <span className="text-slate-500 font-medium">Monthly Plan Credits</span>
+                    <span className="text-slate-900 font-semibold">
                       {subRemaining.toLocaleString()} / {monthlyAllowance.toLocaleString()}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all"
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 transition-all"
                       style={{ width: `${subPct}%` }}
                     />
                   </div>
@@ -439,14 +439,14 @@ function BillingPageInner() {
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-medium">Add-On Credit Wallet</span>
-                    <span className="text-emerald-300 font-semibold">
+                    <span className="text-slate-500 font-medium">Add-On Credit Wallet</span>
+                    <span className="text-emerald-700 font-semibold">
                       {topupRemaining.toLocaleString()} credits
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
                     Purchased top-up packs never expire and automatically cover actions once your
                     monthly plan credits reach 0.
                   </p>
@@ -454,21 +454,21 @@ function BillingPageInner() {
               </div>
 
               {/* Action Credit Pricing */}
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-300">
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-600">
                 <span className="text-slate-500 font-medium mr-1">Credit usage:</span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
                   Text Capture · <strong>{summary.catalog.creditCosts.analyze_text} cr</strong>
                 </span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
                   AI Action / Follow-up · <strong>{summary.catalog.creditCosts.chat_followup} cr</strong>
                 </span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
                   URL Analysis · <strong>{summary.catalog.creditCosts.analyze_url} cr</strong>
                 </span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
                   Region Crop · <strong>{summary.catalog.creditCosts.analyze_region} cr</strong>
                 </span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
                   Full Screen · <strong>{summary.catalog.creditCosts.analyze_screen} cr</strong>
                 </span>
               </div>
@@ -477,8 +477,8 @@ function BillingPageInner() {
             {/* Subscription Plans */}
             <section className="space-y-4">
               <div>
-                <h2 className="text-xl font-semibold text-white">Subscription Plans</h2>
-                <p className="text-xs text-slate-400 mt-1">
+                <h2 className="text-xl font-semibold text-slate-900">Subscription Plans</h2>
+                <p className="text-xs text-slate-600 mt-1">
                   Upgrade anytime for larger monthly credit pools, custom Studio prompts, and faster
                   Gemini Flash models.
                 </p>
@@ -490,47 +490,47 @@ function BillingPageInner() {
                   return (
                     <div
                       key={plan.id}
-                      className={`rounded-2xl border p-5 flex flex-col justify-between space-y-5 ${
+                      className={`rounded-2xl border p-5 flex flex-col justify-between space-y-5 bg-white ${
                         plan.popular
-                          ? "border-indigo-500/60 bg-gradient-to-b from-indigo-950/50 to-slate-900/90 shadow-xl"
-                          : "border-slate-800 bg-slate-900/60"
+                          ? "border-indigo-400 ring-1 ring-indigo-500/20 shadow-xl"
+                          : "border-slate-200 shadow-sm"
                       }`}
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-base font-semibold text-white">{plan.name}</h3>
+                          <h3 className="text-base font-semibold text-slate-900">{plan.name}</h3>
                           {isCurrent ? (
-                            <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
                               Current
                             </span>
                           ) : plan.popular ? (
-                            <span className="rounded-full bg-indigo-500/20 border border-indigo-400/40 px-2 py-0.5 text-[10px] font-medium text-indigo-200">
+                            <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
                               Popular
                             </span>
                           ) : null}
                         </div>
-                        <p className="text-xs text-slate-400 min-h-[32px]">{plan.tagline}</p>
+                        <p className="text-xs text-slate-500 min-h-[32px]">{plan.tagline}</p>
 
                         <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-semibold text-white">
+                          <span className="text-2xl font-semibold text-slate-900">
                             ${plan.priceMonthlyUsd}
                           </span>
-                          <span className="text-xs text-slate-400">
+                          <span className="text-xs text-slate-500">
                             {plan.priceMonthlyUsd === 0 ? "/ forever" : "/ month"}
                           </span>
                         </div>
 
-                        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs flex items-center justify-between">
-                          <span className="text-slate-300 font-medium">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs flex items-center justify-between">
+                          <span className="text-slate-800 font-medium">
                             {plan.monthlyCredits.toLocaleString()} credits / mo
                           </span>
-                          <span className="text-[10px] text-indigo-300">{plan.modelLabel}</span>
+                          <span className="text-[10px] font-medium text-indigo-600">{plan.modelLabel}</span>
                         </div>
 
-                        <ul className="space-y-2 text-xs text-slate-300 pt-1">
+                        <ul className="space-y-2 text-xs text-slate-600 pt-1">
                           {plan.features.map((feat) => (
                             <li key={feat} className="flex items-start gap-2">
-                              <Check className="h-3.5 w-3.5 text-indigo-400 shrink-0 mt-0.5" />
+                              <Check className="h-3.5 w-3.5 text-indigo-600 shrink-0 mt-0.5" />
                               <span>{feat}</span>
                             </li>
                           ))}
@@ -541,7 +541,7 @@ function BillingPageInner() {
                         <button
                           type="button"
                           disabled
-                          className="w-full rounded-xl border border-slate-800 px-3 py-2 text-xs font-medium text-slate-500"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500"
                         >
                           {isCurrent ? "Active Base Plan" : "Included Free Tier"}
                         </button>
@@ -550,7 +550,7 @@ function BillingPageInner() {
                           type="button"
                           disabled={!summary.user.hasPortalAccess || busyAction === "portal"}
                           onClick={() => void openCustomerPortal()}
-                          className="w-full rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-60 transition"
+                          className="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 transition"
                         >
                           {summary.user.hasPortalAccess ? "Manage in Portal" : "Active Plan"}
                         </button>
@@ -563,8 +563,8 @@ function BillingPageInner() {
                           }
                           className={`w-full rounded-xl px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                             plan.popular
-                              ? "bg-indigo-500 text-white hover:bg-indigo-400"
-                              : "bg-white/10 text-white hover:bg-white/20"
+                              ? "bg-indigo-600 text-white hover:bg-indigo-500 shadow-sm"
+                              : "bg-slate-900 text-white hover:bg-slate-800"
                           }`}
                         >
                           {busyAction === plan.id
@@ -584,11 +584,11 @@ function BillingPageInner() {
             <section className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-                    <Zap className="h-5 w-5 text-amber-400" />
+                  <h2 className="text-xl font-semibold text-slate-900 flex items-center gap-2">
+                    <Zap className="h-5 w-5 text-amber-500" />
                     Credit Top-Up Add-Ons
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-xs text-slate-600 mt-1">
                     One-time purchases that never expire and stack on top of any Free or paid
                     subscription.
                   </p>
@@ -599,29 +599,29 @@ function BillingPageInner() {
                 {summary.catalog.packs.map((pack) => (
                   <div
                     key={pack.id}
-                    className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between space-y-4"
+                    className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4 shadow-sm"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <h3 className="text-base font-semibold text-white">{pack.name}</h3>
+                        <h3 className="text-base font-semibold text-slate-900">{pack.name}</h3>
                         {pack.badge && (
-                          <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-medium text-amber-200">
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-medium text-amber-700">
                             {pack.badge}
                           </span>
                         )}
                       </div>
-                      <div className="text-2xl font-semibold text-white">
+                      <div className="text-2xl font-semibold text-slate-900">
                         ${pack.priceUsd}{" "}
-                        <span className="text-xs font-normal text-slate-400">one-time</span>
+                        <span className="text-xs font-normal text-slate-500">one-time</span>
                       </div>
-                      <p className="text-xs text-slate-400 leading-relaxed">{pack.description}</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">{pack.description}</p>
                     </div>
 
                     <button
                       type="button"
                       disabled={!pack.configured || busyAction !== null}
                       onClick={() => void startCheckout({ kind: "topup", packId: pack.id })}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-4 py-2.5 text-xs font-semibold text-indigo-100 hover:bg-indigo-500/25 disabled:opacity-50 transition"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 transition"
                     >
                       <PlusCircle className="h-3.5 w-3.5" />
                       {busyAction === pack.id
@@ -637,13 +637,13 @@ function BillingPageInner() {
 
             {/* Credit Ledger */}
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-indigo-400" />
+              <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-indigo-600" />
                 Recent Credit Activity
               </h2>
-              <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-950/60">
+                  <thead className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50">
                     <tr>
                       <th className="px-4 py-3">Activity</th>
                       <th className="px-4 py-3">Wallet</th>
@@ -652,7 +652,7 @@ function BillingPageInner() {
                       <th className="px-4 py-3 text-right">Date</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-100">
                     {summary.ledger.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
@@ -661,20 +661,20 @@ function BillingPageInner() {
                       </tr>
                     ) : (
                       summary.ledger.map((item) => (
-                        <tr key={item.id} className="hover:bg-white/[0.02]">
-                          <td className="px-4 py-3 text-slate-200 font-medium">{item.reason}</td>
-                          <td className="px-4 py-3 text-slate-400 capitalize">{item.bucket}</td>
+                        <tr key={item.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 text-slate-800 font-medium">{item.reason}</td>
+                          <td className="px-4 py-3 text-slate-500 capitalize">{item.bucket}</td>
                           <td
                             className={`px-4 py-3 font-semibold ${
-                              item.amount >= 0 ? "text-emerald-400" : "text-slate-300"
+                              item.amount >= 0 ? "text-emerald-600" : "text-slate-700"
                             }`}
                           >
                             {item.amount >= 0 ? `+${item.amount}` : item.amount}
                           </td>
-                          <td className="px-4 py-3 text-slate-400">
+                          <td className="px-4 py-3 text-slate-500">
                             {(item.subscriptionAfter + item.topupAfter).toLocaleString()} total
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-500">
+                          <td className="px-4 py-3 text-right text-slate-400">
                             {formatDateLabel(item.createdAt) || "Just now"}
                           </td>
                         </tr>
